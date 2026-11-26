@@ -5,6 +5,8 @@ extends Node2D
 ## 処理順を揃えるため、main.gd が毎物理フレーム tick() を呼ぶ。
 
 signal health_changed(current: int, max_value: int)
+## 飛び道具を出すタイミングで発行。main.gd が弾を生成する。
+signal projectile_fired(shooter: Fighter, spawn_position: Vector2, direction: int)
 
 enum State { IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO }
 
@@ -62,7 +64,16 @@ const ATTACKS := {
 		"knockback": 380.0, "hitstop": 10, "guard": "high",
 		"offset": Vector2(55, -10), "size": Vector2(80, 50),
 	},
+	# 必殺技: 飛び道具。startup 経過時に弾を発射する(本体に攻撃判定はない)。
+	# offset/size は腕の描画用。
+	"special": {
+		"startup": 12, "active": 0, "recovery": 28, "projectile": true,
+		"offset": Vector2(45, -110), "size": Vector2(30, 30),
+	},
 }
+
+## 飛び道具の発射位置(足元からの相対)
+const PROJECTILE_SPAWN := Vector2(70, -110)
 
 ## F1キーで当たり判定を表示する
 static var show_hitboxes := false
@@ -84,6 +95,8 @@ var stun_frames := 0
 var hitstop := 0
 var input_enabled := false
 var opponent: Fighter
+## 自分の飛び道具が画面に残っているか(main.gd が管理)。1発ずつしか撃てない。
+var projectile_active := false
 
 var ground_y := 600.0
 var stage_left := 0.0
@@ -140,6 +153,9 @@ func tick(delta: float) -> void:
 func _update_ground() -> void:
 	var dir := _input_dir()
 	var down := _input_down()
+	if _just_pressed("special") and not projectile_active:
+		_start_attack("special")
+		return
 	if _just_pressed("light"):
 		_start_attack("crouch_light" if down else "light")
 		return
@@ -178,6 +194,9 @@ func _update_air() -> void:
 func _update_attack() -> void:
 	var d: Dictionary = ATTACKS[current_attack]
 	var total: int = d["startup"] + d["active"] + d["recovery"]
+	if d.get("projectile", false) and state_frame == int(d["startup"]) + 1:
+		var spawn := position + Vector2(PROJECTILE_SPAWN.x * facing, PROJECTILE_SPAWN.y)
+		projectile_fired.emit(self, spawn, facing)
 	if state_frame >= total:
 		current_attack = ""
 		if is_on_ground():
@@ -281,6 +300,8 @@ func is_hitbox_active() -> bool:
 	if state != State.ATTACK or attack_has_hit:
 		return false
 	var d: Dictionary = ATTACKS[current_attack]
+	if d.get("projectile", false):
+		return false
 	var startup: int = d["startup"]
 	var active: int = d["active"]
 	return state_frame > startup and state_frame <= startup + active
@@ -393,6 +414,10 @@ func _draw() -> void:
 		var reach := 20.0 + (far - 20.0) * extent
 		var arm := Rect2(Vector2(minf(0.0, facing * reach), hb.position.y), Vector2(reach, hb.size.y))
 		draw_rect(arm, col.darkened(0.25))
+		# 飛び道具の溜め
+		if d.get("projectile", false) and state_frame <= startup:
+			var t := float(state_frame) / startup
+			draw_circle(Vector2(facing * reach, offset.y), 6.0 + 12.0 * t, Color(body_color.lightened(0.5), 0.8))
 
 	if show_hitboxes:
 		draw_rect(_local_hurtbox(), Color(0, 1, 0, 0.8), false, 2.0)

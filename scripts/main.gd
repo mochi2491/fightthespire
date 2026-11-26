@@ -18,17 +18,23 @@ const KEYMAP := {
 	"p1_down": [KEY_S],
 	"p1_light": [KEY_F],
 	"p1_heavy": [KEY_G],
+	"p1_special": [KEY_H],
 	"p2_left": [KEY_J],
 	"p2_right": [KEY_L],
 	"p2_up": [KEY_I],
 	"p2_down": [KEY_K],
 	"p2_light": [KEY_SEMICOLON, KEY_KP_1],
 	"p2_heavy": [KEY_APOSTROPHE, KEY_KP_2],
+	# 日本語キーボードの「]」(Enterの左)。英語キーボードでは「\」の位置。
+	"p2_special": [KEY_BACKSLASH, KEY_KP_3],
 }
 
 @onready var p1: Fighter = $Fighters/P1
 @onready var p2: Fighter = $Fighters/P2
 @onready var hud: Hud = $HUDLayer/HUD
+@onready var projectile_layer: Node2D = $Projectiles
+
+var projectiles: Array[Projectile] = []
 
 var phase := Phase.INTRO
 var phase_frame := 0
@@ -48,6 +54,7 @@ func _ready() -> void:
 		f.ground_y = GROUND_Y
 		f.stage_left = STAGE_LEFT
 		f.stage_right = STAGE_RIGHT
+		f.projectile_fired.connect(_on_projectile_fired)
 	hud.main = self
 	_start_round()
 
@@ -101,9 +108,12 @@ func _physics_process(delta: float) -> void:
 
 	p1.tick(delta)
 	p2.tick(delta)
+	for proj in projectiles:
+		proj.tick(delta)
 	_resolve_push()
 	if phase == Phase.FIGHT:
 		_check_hits()
+	_cleanup_projectiles()
 	hud.queue_redraw()
 
 
@@ -123,6 +133,7 @@ func _set_phase(new_phase: Phase) -> void:
 
 
 func _start_round() -> void:
+	_clear_projectiles()
 	p1.reset(Vector2(START_X[0], GROUND_Y), 1)
 	p2.reset(Vector2(START_X[1], GROUND_Y), -1)
 	time_left = ROUND_TIME
@@ -153,6 +164,7 @@ func _check_hits() -> void:
 		_apply_hit(p1, p2)
 	if hit_p1:
 		_apply_hit(p2, p1)
+	_check_projectile_hits()
 	if p1.health == 0 or p2.health == 0:
 		_end_round(false)
 
@@ -166,6 +178,64 @@ func _apply_hit(attacker: Fighter, defender: Fighter) -> void:
 		stop = stop * 2 / 3
 	attacker.hitstop = maxi(attacker.hitstop, stop)
 	defender.hitstop = maxi(defender.hitstop, stop)
+
+
+## 飛び道具同士は相殺、相手に当たったら消える
+func _check_projectile_hits() -> void:
+	for a in projectiles:
+		if not is_instance_valid(a) or a.is_queued_for_deletion():
+			continue
+		for b in projectiles:
+			if a == b or a.shooter == b.shooter or b.is_queued_for_deletion():
+				continue
+			if a.get_hitbox().intersects(b.get_hitbox()):
+				a.queue_free()
+				b.queue_free()
+				break
+		if a.is_queued_for_deletion():
+			continue
+		var target := a.shooter.opponent
+		if a.get_hitbox().intersects(target.get_hurtbox()) and target.state != Fighter.State.KO:
+			var stop: int = Projectile.DATA["hitstop"]
+			var blocked := target.take_hit(Projectile.DATA, a.direction)
+			if blocked:
+				stop = stop * 2 / 3
+			# 撃った側は止めず、食らった側だけヒットストップ
+			target.hitstop = maxi(target.hitstop, stop)
+			a.queue_free()
+
+
+func _on_projectile_fired(shooter: Fighter, spawn_position: Vector2, direction: int) -> void:
+	var proj := Projectile.new()
+	proj.shooter = shooter
+	proj.direction = direction
+	proj.color = shooter.body_color
+	proj.position = spawn_position
+	projectile_layer.add_child(proj)
+	projectiles.append(proj)
+	shooter.projectile_active = true
+
+
+## 画面外に出た弾・消えた弾をリストから外す
+func _cleanup_projectiles() -> void:
+	for proj: Projectile in projectiles.duplicate():
+		var out := proj.position.x < STAGE_LEFT - 80.0 or proj.position.x > STAGE_RIGHT + 80.0
+		if out and not proj.is_queued_for_deletion():
+			proj.queue_free()
+		if proj.is_queued_for_deletion():
+			projectiles.erase(proj)
+	p1.projectile_active = false
+	p2.projectile_active = false
+	for proj in projectiles:
+		proj.shooter.projectile_active = true
+
+
+func _clear_projectiles() -> void:
+	for proj in projectiles:
+		proj.queue_free()
+	projectiles.clear()
+	p1.projectile_active = false
+	p2.projectile_active = false
 
 
 ## キャラ同士が重ならないように押し出す

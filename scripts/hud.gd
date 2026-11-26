@@ -40,8 +40,10 @@ func _draw() -> void:
 		_draw_outlined(font, Vector2(0, 400), main.sub_message, 36)
 
 	# 操作説明
-	draw_string(font, Vector2(20, 705), "P1: A/D move  W jump  S crouch  F light  G heavy  (back = block)", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.6))
-	draw_string(font, Vector2(660, 705), "P2: J/L move  I jump  K crouch  ; light  : heavy  |  F1 hitboxes", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.6))
+	var hint := Color(1, 1, 1, 0.6)
+	draw_string(font, Vector2(20, 684), "P1: A/D move  W jump  S crouch  F light  G heavy  H special", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
+	draw_string(font, Vector2(660, 684), "P2: J/L move  I jump  K crouch  ; light  : heavy  ] special", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
+	draw_string(font, Vector2(20, 708), "Hold back to block (down-back for low)   F1: hitboxes   Esc: quit", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
 
 
 func _draw_bar(rect: Rect2, ratio: float, anchor_right: bool) -> void:
