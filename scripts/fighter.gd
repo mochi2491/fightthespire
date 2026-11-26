@@ -3,20 +3,18 @@ extends Node2D
 ## 格闘ゲームのキャラクター1体。
 ## 物理・入力・攻撃をフレーム単位(60fps)で処理する。
 ## 処理順を揃えるため、main.gd が毎物理フレーム tick() を呼ぶ。
+## 技や移動の性能は character (CharacterData) から読む。
 
 signal health_changed(current: int, max_value: int)
 ## 飛び道具を出すタイミングで発行。main.gd が弾を生成する。
-signal projectile_fired(shooter: Fighter, spawn_position: Vector2, direction: int)
+signal projectile_fired(shooter: Fighter, spawn_position: Vector2, direction: int, move: MoveData)
 ## ダウン(またはKO)で地面に倒れた瞬間に発行
 signal knocked_down(fighter: Fighter)
 
 enum State { IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO, DOWN, WAKEUP, PREJUMP }
 
+# --- 全キャラ共通の値 ---
 const GRAVITY := 2600.0
-const WALK_SPEED := 300.0
-const BACK_WALK_SPEED := 230.0
-const JUMP_VELOCITY := -950.0
-const JUMP_FORWARD_SPEED := 300.0
 ## ジャンプの移行フレーム(踏み込み)。この間は地上扱いで、ガードも攻撃もできない。
 ## 投げ無敵(崩しが当たらない)だが、打撃は食らう。
 ## ジャンプの方向は踏み切る瞬間のレバー入力で決まる。
@@ -27,94 +25,24 @@ const HURTBOX := Rect2(-30, -182, 60, 182)
 const CROUCH_HURTBOX := Rect2(-32, -112, 64, 112)
 ## 押し合い判定の幅
 const PUSH_WIDTH := 60.0
-
-## 攻撃データ。フレーム数は60fps基準。
-## startup: 発生まで / active: 判定持続 / recovery: 硬直
-## guard: "mid" 立ち・しゃがみどちらでもガード可 / "low" しゃがみガードのみ / "high" 立ちガードのみ
-## cancelable: 当たった(ガードされた)後に必殺技でキャンセルできる
-## knockdown: 当たると相手を浮かせてダウンさせる(空中の相手に当てた攻撃は常にダウン)
-## hitstop: ヒット時に両者が止まるフレーム数 / blockstop: ガード時に両者が止まるフレーム数
-const ATTACKS := {
-	"light": {
-		"startup": 4, "active": 3, "recovery": 9,
-		"damage": 60, "hitstun": 15, "blockstun": 9,
-		"knockback": 260.0, "hitstop": 7, "blockstop": 4, "guard": "mid",
-		"cancelable": true,
-		# 高めなので、しゃがんだ相手には当たらない
-		"offset": Vector2(60, -125), "size": Vector2(70, 24),
-	},
-	"heavy": {
-		"startup": 10, "active": 4, "recovery": 20,
-		"damage": 140, "hitstun": 22, "blockstun": 14,
-		"knockback": 480.0, "hitstop": 11, "blockstop": 7, "guard": "mid",
-		"cancelable": true,
-		"offset": Vector2(70, -90), "size": Vector2(90, 36),
-	},
-	"crouch_light": {
-		"startup": 4, "active": 3, "recovery": 9,
-		"damage": 50, "hitstun": 14, "blockstun": 8,
-		"knockback": 220.0, "hitstop": 7, "blockstop": 4, "guard": "low",
-		"cancelable": true,
-		"offset": Vector2(58, -25), "size": Vector2(70, 22),
-	},
-	"crouch_heavy": {
-		"startup": 9, "active": 4, "recovery": 22,
-		"damage": 120, "hitstun": 20, "blockstun": 13,
-		"knockback": 400.0, "hitstop": 10, "blockstop": 6, "guard": "low",
-		"cancelable": true, "knockdown": true,
-		"offset": Vector2(75, -15), "size": Vector2(100, 26),
-	},
-	# 空中攻撃は斜め下に判定が出る。しゃがみガードできない(中段)。
-	"air_light": {
-		"startup": 5, "active": 6, "recovery": 6,
-		"damage": 60, "hitstun": 15, "blockstun": 9,
-		"knockback": 240.0, "hitstop": 7, "blockstop": 4, "guard": "high",
-		"offset": Vector2(45, -30), "size": Vector2(60, 40),
-	},
-	"air_heavy": {
-		"startup": 8, "active": 6, "recovery": 10,
-		"damage": 130, "hitstun": 20, "blockstun": 13,
-		"knockback": 380.0, "hitstop": 10, "blockstop": 6, "guard": "high",
-		"offset": Vector2(55, -10), "size": Vector2(80, 50),
-	},
-	# 崩し: リーチが短いガード不能攻撃(投げの代わり)。
-	# 地上で、のけぞり・ガード硬直中でない相手にだけ当たる。外すと隙が大きい。
-	"guard_break": {
-		"startup": 7, "active": 2, "recovery": 25,
-		"damage": 100, "hitstun": 24, "blockstun": 0,
-		"knockback": 380.0, "hitstop": 12, "blockstop": 0, "guard": "unblockable",
-		"ground_only": true, "knockdown": true,
-		"offset": Vector2(45, -100), "size": Vector2(36, 70),
-	},
-	# 必殺技: 飛び道具。startup 経過時に弾を発射する(本体に攻撃判定はない)。
-	# offset/size は腕の描画用。
-	"special": {
-		"startup": 12, "active": 0, "recovery": 28, "projectile": true,
-		"offset": Vector2(45, -110), "size": Vector2(30, 30),
-	},
-}
-
 ## ダウン: 倒れている時間と起き上がりにかかる時間(どちらも無敵)
 const DOWN_FRAMES := 40
 const WAKEUP_FRAMES := 16
 ## ダウン攻撃で浮く高さ(初速)
 const KNOCKDOWN_LAUNCH := -450.0
-
 ## 必殺技キャンセル: 攻撃が当たってから(ガードされてから)キャンセルできるフレーム数
 const CANCEL_WINDOW := 14
 ## 必殺技ボタンの先行入力を受け付けるフレーム数(ヒットストップ中の入力も拾う)
 const SPECIAL_BUFFER := 8
-
-## 飛び道具の発射位置(足元からの相対)
-const PROJECTILE_SPAWN := Vector2(70, -110)
 
 ## F1キーで当たり判定を表示する
 static var show_hitboxes := false
 
 @export var player_id := 1
 @export var body_color := Color(0.3, 0.55, 0.95)
-@export var max_health := 1000
+@export var character: CharacterData
 
+var max_health := 1000
 var health := 1000
 var velocity := Vector2.ZERO
 var facing := 1
@@ -154,6 +82,8 @@ var _prefix := ""
 
 func _ready() -> void:
 	_prefix = "p%d_" % player_id
+	assert(character != null, "Fighter に CharacterData が設定されていません")
+	max_health = character.max_health
 	health = max_health
 
 
@@ -161,6 +91,7 @@ func reset(start_position: Vector2, start_facing: int) -> void:
 	position = start_position
 	velocity = Vector2.ZERO
 	facing = start_facing
+	max_health = character.max_health
 	health = max_health
 	stun_frames = 0
 	hitstop = 0
@@ -201,7 +132,7 @@ func tick(delta: float) -> void:
 				_to_neutral()
 		State.PREJUMP:
 			if state_frame >= PREJUMP_FRAMES:
-				velocity = Vector2(_input_dir() * JUMP_FORWARD_SPEED, JUMP_VELOCITY)
+				velocity = Vector2(_input_dir() * character.jump_forward_speed, character.jump_velocity)
 				_set_state(State.JUMP)
 		State.DOWN:
 			if state_frame >= DOWN_FRAMES:
@@ -224,10 +155,12 @@ func tick(delta: float) -> void:
 func _update_ground() -> void:
 	var dir := _input_dir()
 	var down := _input_down()
-	if _just_pressed("special") and not projectile_active:
-		_start_attack("special")
-		return
-	if _just_pressed("break"):
+	if _just_pressed("special"):
+		var special := _resolve_special()
+		if special != "":
+			_start_attack(special)
+			return
+	if _just_pressed("break") and character.has_move("guard_break"):
 		_start_attack("guard_break")
 		return
 	if _just_pressed("light"):
@@ -253,7 +186,7 @@ func _update_ground() -> void:
 		if state != State.IDLE:
 			_set_state(State.IDLE)
 	else:
-		velocity.x = dir * (WALK_SPEED if dir == facing else BACK_WALK_SPEED)
+		velocity.x = dir * (character.walk_speed if dir == facing else character.back_walk_speed)
 		if state != State.WALK:
 			_set_state(State.WALK)
 
@@ -266,19 +199,23 @@ func _update_air() -> void:
 
 
 func _update_attack() -> void:
-	var d: Dictionary = ATTACKS[current_attack]
+	var m := current_move()
 	if cancel_window > 0:
 		cancel_window -= 1
-		if d.get("cancelable", false) and _special_buffer > 0 and not projectile_active:
-			_special_buffer = 0
-			_cancel_flash = 10
-			_start_attack("special")
-			return
-	var total: int = d["startup"] + d["active"] + d["recovery"]
-	if d.get("projectile", false) and state_frame == int(d["startup"]) + 1:
-		var spawn := position + Vector2(PROJECTILE_SPAWN.x * facing, PROJECTILE_SPAWN.y)
-		projectile_fired.emit(self, spawn, facing)
-	if state_frame >= total:
+		if m.cancelable and _special_buffer > 0:
+			var special := _resolve_special()
+			if special != "":
+				_special_buffer = 0
+				_cancel_flash = 10
+				_start_attack(special)
+				return
+	# 突進技: 発生〜判定持続の間は前に進む
+	if m.advance_speed != 0.0 and is_on_ground():
+		velocity.x = facing * m.advance_speed if state_frame <= m.startup + m.active else 0.0
+	if m.projectile and state_frame == m.startup + 1:
+		var spawn := position + Vector2(m.projectile_offset.x * facing, m.projectile_offset.y)
+		projectile_fired.emit(self, spawn, facing, m)
+	if state_frame >= m.total_frames():
 		current_attack = ""
 		if is_on_ground():
 			_to_neutral()
@@ -286,7 +223,27 @@ func _update_attack() -> void:
 			_set_state(State.JUMP)
 
 
+## 必殺技ボタン+方向から、出す必殺技の名前を決める。出せなければ "" を返す。
+## 方向は 下 > 前 > 後ろ の順に優先し、そのキャラに無い技ならボタンだけの必殺技になる。
+func _resolve_special() -> String:
+	var dir := _input_dir()
+	var move_name := "special"
+	if _input_down() and character.has_move("special_down"):
+		move_name = "special_down"
+	elif dir == facing and character.has_move("special_forward"):
+		move_name = "special_forward"
+	elif dir == -facing and character.has_move("special_back"):
+		move_name = "special_back"
+	if not character.has_move(move_name):
+		return ""
+	if character.get_move(move_name).projectile and projectile_active:
+		return ""
+	return move_name
+
+
 func _start_attack(attack_name: String) -> void:
+	if not character.has_move(attack_name):
+		return
 	current_attack = attack_name
 	attack_serial += 1
 	attack_has_hit = false
@@ -313,7 +270,8 @@ func _apply_physics(delta: float) -> void:
 		velocity.y = 0.0
 		if was_airborne:
 			_on_land()
-	if is_on_ground() and state in [State.ATTACK, State.HITSTUN, State.BLOCKSTUN, State.KO, State.DOWN]:
+	var advancing := state == State.ATTACK and current_move() != null and current_move().advance_speed != 0.0
+	if is_on_ground() and not advancing and state in [State.ATTACK, State.HITSTUN, State.BLOCKSTUN, State.KO, State.DOWN]:
 		velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
 	position.x = clampf(position.x, stage_left, stage_right)
 
@@ -388,6 +346,13 @@ func is_on_ground() -> bool:
 	return position.y >= ground_y - 0.5
 
 
+## 今出している技のデータ(攻撃中でなければ null)
+func current_move() -> MoveData:
+	if current_attack == "":
+		return null
+	return character.get_move(current_attack)
+
+
 ## 相手と逆方向を押していればガード(地上のみ)。
 ## guard が "low" ならしゃがみガード、"high" なら立ちガードが必要。
 func is_blocking(guard := "mid") -> bool:
@@ -410,20 +375,26 @@ func is_blocking(guard := "mid") -> bool:
 func is_hitbox_active() -> bool:
 	if state != State.ATTACK or attack_has_hit:
 		return false
-	var d: Dictionary = ATTACKS[current_attack]
-	if d.get("projectile", false):
+	var m := current_move()
+	if m == null or m.projectile:
 		return false
-	var startup: int = d["startup"]
-	var active: int = d["active"]
-	return state_frame > startup and state_frame <= startup + active
+	return state_frame > m.startup and state_frame <= m.startup + m.active
 
 
-func get_attack_data() -> Dictionary:
-	return ATTACKS[current_attack]
+## 今、空中攻撃に対して無敵か(対空技の出始めなど)
+func is_air_invulnerable() -> bool:
+	if state != State.ATTACK:
+		return false
+	var m := current_move()
+	return m != null and m.is_air_invulnerable_at(state_frame)
+
+
+func get_attack_data() -> MoveData:
+	return current_move()
 
 
 func get_hitbox() -> Rect2:
-	var r := _local_hitbox(ATTACKS[current_attack])
+	var r := _local_hitbox(current_move())
 	r.position += position
 	return r
 
@@ -439,11 +410,14 @@ func _local_hurtbox() -> Rect2:
 
 ## この攻撃を受けうる状態か。
 ## 崩し(ground_only)は空中・踏み込み中・のけぞり中・ガード硬直中の相手には当たらない。
-func can_be_hit_by(data: Dictionary) -> bool:
+## from_air は攻撃した側が空中にいるか(空中攻撃への無敵の判定に使う)。
+func can_be_hit_by(move: MoveData, from_air := false) -> bool:
 	# KO・ダウン中・起き上がり中は無敵
 	if state == State.KO or state == State.DOWN or state == State.WAKEUP:
 		return false
-	if data.get("ground_only", false):
+	if from_air and is_air_invulnerable():
+		return false
+	if move.ground_only:
 		if not is_on_ground() or state in [State.PREJUMP, State.HITSTUN, State.BLOCKSTUN]:
 			return false
 	return true
@@ -465,20 +439,17 @@ func on_attack_contact() -> void:
 
 
 ## 攻撃を受ける。ガードしたら true を返す。
-func take_hit(data: Dictionary, from_dir: int) -> bool:
+func take_hit(move: MoveData, from_dir: int) -> bool:
 	if state == State.KO:
 		return false
-	var knockback: float = data["knockback"]
-	var guard: String = data["guard"]
-	if is_blocking(guard):
+	if is_blocking(move.guard):
 		crouched = _input_down()
 		_set_state(State.BLOCKSTUN)
-		stun_frames = data["blockstun"]
-		velocity.x = from_dir * knockback * 0.7
+		stun_frames = move.blockstun
+		velocity.x = from_dir * move.knockback * 0.7
 		queue_redraw()
 		return true
-	var damage: int = data["damage"]
-	health = maxi(health - damage, 0)
+	health = maxi(health - move.damage, 0)
 	health_changed.emit(health, max_health)
 	current_attack = ""
 	cancel_window = 0
@@ -488,13 +459,13 @@ func take_hit(data: Dictionary, from_dir: int) -> bool:
 		velocity = Vector2(from_dir * 450.0, -650.0)
 	else:
 		_set_state(State.HITSTUN)
-		stun_frames = data["hitstun"]
-		velocity.x = from_dir * knockback
+		stun_frames = move.hitstun
+		velocity.x = from_dir * move.knockback
 		if not is_on_ground():
 			# 空中で食らったら着地でダウン
 			knockdown_pending = true
 			velocity.y = -400.0
-		elif data.get("knockdown", false):
+		elif move.knockdown:
 			knockdown_pending = true
 			crouched = false
 			velocity.y = KNOCKDOWN_LAUNCH
@@ -502,11 +473,9 @@ func take_hit(data: Dictionary, from_dir: int) -> bool:
 	return false
 
 
-func _local_hitbox(d: Dictionary) -> Rect2:
-	var offset: Vector2 = d["offset"]
-	var size: Vector2 = d["size"]
-	var center := Vector2(offset.x * facing, offset.y)
-	return Rect2(center - size / 2.0, size)
+func _local_hitbox(m: MoveData) -> Rect2:
+	var center := Vector2(m.hitbox_offset.x * facing, m.hitbox_offset.y)
+	return Rect2(center - m.hitbox_size / 2.0, m.hitbox_size)
 
 
 # --- 描画(仮の図形。後でスプライトに差し替える) ---
@@ -553,6 +522,10 @@ func _draw() -> void:
 	draw_circle(Vector2(0, body.position.y - 20), 22, col)
 	draw_circle(Vector2(10 * facing, body.position.y - 24), 4, Color.BLACK)
 
+	# 空中攻撃への無敵中は金色の縁取り
+	if is_air_invulnerable():
+		draw_rect(body.grow(4), Color(1.0, 0.85, 0.3, 0.9), false, 3.0)
+
 	# ガード
 	if state == State.BLOCKSTUN or (state != State.ATTACK and is_blocking("low" if crouched else "high")):
 		var shield_x := 30.0 if facing > 0 else -42.0
@@ -560,18 +533,14 @@ func _draw() -> void:
 		draw_rect(shield, Color(0.85, 0.95, 1.0, 0.85))
 
 	# 攻撃の腕(しゃがみ攻撃は足)
-	if state == State.ATTACK and current_attack != "":
-		var d: Dictionary = ATTACKS[current_attack]
-		var startup: int = d["startup"]
-		var active: int = d["active"]
-		var hb := _local_hitbox(d)
-		var offset: Vector2 = d["offset"]
-		var size: Vector2 = d["size"]
-		var far := offset.x + size.x / 2.0
+	var m := current_move()
+	if state == State.ATTACK and m != null:
+		var hb := _local_hitbox(m)
+		var far := m.hitbox_offset.x + m.hitbox_size.x / 2.0
 		var extent := 0.3
-		if state_frame > startup + active:
+		if state_frame > m.startup + m.active:
 			extent = 0.6
-		elif state_frame > startup:
+		elif state_frame > m.startup:
 			extent = 1.0
 		var reach := 20.0 + (far - 20.0) * extent
 		var arm := Rect2(Vector2(minf(0.0, facing * reach), hb.position.y), Vector2(reach, hb.size.y))
@@ -579,13 +548,13 @@ func _draw() -> void:
 		# 崩しは手を紫に光らせて見分けやすくする
 		if current_attack == "guard_break":
 			var hand_x := facing * reach
-			var glow := 0.5 if state_frame <= startup else 1.0
-			draw_circle(Vector2(hand_x, offset.y), 16.0, Color(0.75, 0.3, 1.0, 0.45 * glow))
-			draw_circle(Vector2(hand_x, offset.y), 9.0, Color(0.9, 0.6, 1.0, glow))
+			var glow := 0.5 if state_frame <= m.startup else 1.0
+			draw_circle(Vector2(hand_x, m.hitbox_offset.y), 16.0, Color(0.75, 0.3, 1.0, 0.45 * glow))
+			draw_circle(Vector2(hand_x, m.hitbox_offset.y), 9.0, Color(0.9, 0.6, 1.0, glow))
 		# 飛び道具の溜め
-		if d.get("projectile", false) and state_frame <= startup:
-			var t := float(state_frame) / startup
-			draw_circle(Vector2(facing * reach, offset.y), 6.0 + 12.0 * t, Color(body_color.lightened(0.5), 0.8))
+		if m.projectile and state_frame <= m.startup:
+			var t := float(state_frame) / m.startup
+			draw_circle(Vector2(facing * reach, m.hitbox_offset.y), 6.0 + 12.0 * t, Color(body_color.lightened(0.5), 0.8))
 
 	# 必殺技キャンセルの発光
 	if _cancel_flash > 0:
@@ -595,4 +564,4 @@ func _draw() -> void:
 	if show_hitboxes:
 		draw_rect(_local_hurtbox(), Color(0, 1, 0, 0.8), false, 2.0)
 		if is_hitbox_active():
-			draw_rect(_local_hitbox(ATTACKS[current_attack]), Color(1, 0, 0, 0.9), false, 2.0)
+			draw_rect(_local_hitbox(m), Color(1, 0, 0, 0.9), false, 2.0)

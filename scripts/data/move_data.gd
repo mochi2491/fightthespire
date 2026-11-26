@@ -1,0 +1,72 @@
+class_name MoveData
+extends Resource
+## 技1つ分のデータ。フレーム数は60fps基準。
+## キャラごとの CharacterData.moves に、技名をキーにして登録する。
+##
+## 技名(キー)の一覧:
+##   light / heavy / crouch_light / crouch_heavy / air_light / air_heavy / guard_break
+##   special(必殺技) / special_forward(前+必殺技) / special_down(下+必殺技) / special_back(後ろ+必殺技)
+
+@export_group("Frames")
+## 発生までのフレーム数
+@export var startup := 4
+## 攻撃判定が出ているフレーム数
+@export var active := 3
+## 判定が消えてから動けるようになるまでのフレーム数
+@export var recovery := 9
+
+@export_group("On Hit / Block")
+@export var damage := 60
+## のけぞり時間
+@export var hitstun := 15
+## ガード硬直
+@export var blockstun := 9
+@export var knockback := 260.0
+## ヒット時に両者が止まるフレーム数
+@export var hitstop := 7
+## ガード時に両者が止まるフレーム数
+@export var blockstop := 4
+## mid: 立ち・しゃがみどちらでもガード可 / low: しゃがみガードのみ / high: 立ちガードのみ / unblockable: ガード不能
+@export_enum("mid", "low", "high", "unblockable") var guard := "mid"
+## 当たると相手を浮かせてダウンさせる(空中の相手に当てた攻撃は常にダウン)
+@export var knockdown := false
+## 当たった(ガードされた)後に必殺技でキャンセルできる
+@export var cancelable := false
+## 地上の、踏み込み中・のけぞり中・ガード硬直中でない相手にだけ当たる(崩し用)
+@export var ground_only := false
+
+@export_group("Hitbox")
+## 攻撃判定の中心(足元からの相対。x は前方向が正)
+@export var hitbox_offset := Vector2(60, -125)
+@export var hitbox_size := Vector2(70, 24)
+
+@export_group("Movement")
+## 発生〜判定持続の間、前に進む速さ(突進技用)
+@export var advance_speed := 0.0
+
+@export_group("Invincibility")
+## 空中攻撃に対して無敵になるフレームの範囲(state_frame の値、両端を含む)。
+## 終わりが 0 なら無敵なし。
+@export var air_invuln_start := 0
+@export var air_invuln_end := 0
+
+@export_group("Projectile")
+## true なら本体に攻撃判定はなく、startup 経過時に弾を撃つ。
+## 弾が当たったときは、この技のダメージやのけぞりの値を使う。
+@export var projectile := false
+@export var projectile_speed := 520.0
+@export var projectile_size := Vector2(44, 32)
+## 弾の発射位置(足元からの相対。x は前方向が正)
+@export var projectile_offset := Vector2(70, -110)
+
+@export_group("Feedback")
+## 空中の相手に当たったときに表示する文字(例: ANTI-AIR)。空なら表示しない。
+@export var air_hit_label := ""
+
+
+func total_frames() -> int:
+	return startup + active + recovery
+
+
+func is_air_invulnerable_at(frame: int) -> bool:
+	return air_invuln_end > 0 and frame >= air_invuln_start and frame <= air_invuln_end

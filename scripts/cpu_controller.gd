@@ -130,15 +130,13 @@ func _try_cancel(opp: Fighter) -> void:
 func _react_to_attack(seen: Dictionary, dist: float) -> bool:
 	if seen["state"] != Fighter.State.ATTACK or seen["serial"] == _reacted_attack:
 		return false
-	var d: Dictionary = Fighter.ATTACKS[seen["attack"]]
-	if d.get("projectile", false):
+	var m: MoveData = me.opponent.character.get_move(seen["attack"])
+	if m == null or m.projectile:
 		return false
 	_reacted_attack = seen["serial"]
-	var offset: Vector2 = d["offset"]
-	var size: Vector2 = d["size"]
-	if dist > offset.x + size.x / 2.0 + 90.0:
+	if dist > m.hitbox_offset.x + m.hitbox_size.x / 2.0 + m.advance_speed * 0.4 + 90.0:
 		return false
-	var guard: String = d["guard"]
+	var guard := m.guard
 	if guard == "unblockable":
 		# 崩しは見てからではほぼ間に合わないが、たまにジャンプで逃げる
 		if _rng.randf() < 0.3:
@@ -182,12 +180,17 @@ func _react_to_jump(seen: Dictionary, opp: Fighter, dist: float) -> bool:
 		if _plan == "anti_air":
 			_plan = ""
 		return false
-	if _plan == "anti_air":
-		# 実際の位置を見て、降りてきたところに強攻撃
+	if _plan == "anti_air" or _plan == "anti_air_special":
+		# 実際の位置を見て、降りてきたところに対空
 		var height := me.ground_y - opp.position.y
 		dir = 0
 		down = false
-		if opp.velocity.y > 0.0 and height < 210.0 and dist < 150.0:
+		if _plan == "anti_air_special":
+			if opp.velocity.y > 0.0 and height < 230.0 and dist < 115.0:
+				down = true
+				_press("special")
+				_plan = ""
+		elif opp.velocity.y > 0.0 and height < 210.0 and dist < 150.0:
 			_press("heavy")
 			_plan = ""
 		return true
@@ -195,7 +198,9 @@ func _react_to_jump(seen: Dictionary, opp: Fighter, dist: float) -> bool:
 		return false
 	_reacted_jump = true
 	if _rng.randf() < ANTI_AIR_CHANCE:
-		_plan = "anti_air"
+		# 対空必殺技を持っていれば、半分はそちらで落とす
+		var has_special := me.character.has_move("special_down")
+		_plan = "anti_air_special" if has_special and _rng.randf() < 0.5 else "anti_air"
 		return true
 	_start_guard(false, 40)
 	return true

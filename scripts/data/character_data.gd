@@ -1,0 +1,25 @@
+class_name CharacterData
+extends Resource
+## キャラクター1体分のデータ。res://characters/ 以下に .tres として置き、
+## Godot のインスペクターで編集する。
+
+@export var display_name := ""
+@export var max_health := 1000
+
+@export_group("Movement")
+@export var walk_speed := 300.0
+@export var back_walk_speed := 230.0
+## ジャンプの初速(上向きなので負)
+@export var jump_velocity := -950.0
+@export var jump_forward_speed := 300.0
+
+## 技名 -> MoveData。技名の一覧は MoveData の説明を参照。
+@export var moves: Dictionary = {}
+
+
+func has_move(move_name: String) -> bool:
+	return moves.has(move_name) and moves[move_name] != null
+
+
+func get_move(move_name: String) -> MoveData:
+	return moves.get(move_name) as MoveData

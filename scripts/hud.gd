@@ -50,6 +50,15 @@ func _draw() -> void:
 		draw_string_outline(font, Vector2(x, 180), dmg_text, align, 400, 22, 6, Color(0, 0, 0, alpha))
 		draw_string(font, Vector2(x, 180), dmg_text, align, 400, 22, Color(1, 1, 1, alpha))
 
+	# 技の結果(ANTI-AIR など)。ステージ上の位置に出すのでカメラのゆれは無視する
+	if main.feedback_timer > 0:
+		var a := clampf(main.feedback_timer / 15.0, 0.0, 1.0)
+		var rise: float = (main.FEEDBACK_FRAMES - main.feedback_timer) * 0.6
+		var pos: Vector2 = main.feedback_position - Vector2(200, rise)
+		var c: Color = main.feedback_color
+		draw_string_outline(font, pos, main.feedback_text, HORIZONTAL_ALIGNMENT_CENTER, 400, 40, 8, Color(0, 0, 0, a))
+		draw_string(font, pos, main.feedback_text, HORIZONTAL_ALIGNMENT_CENTER, 400, 40, Color(c, a))
+
 	# 中央メッセージ
 	if main.message != "":
 		_draw_outlined(font, Vector2(0, 330), main.message, 80)
@@ -60,7 +69,7 @@ func _draw() -> void:
 	var hint := Color(1, 1, 1, 0.6)
 	draw_string(font, Vector2(20, 684), "P1: A/D move  W jump  S crouch  F light  G heavy  H special  R break", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
 	draw_string(font, Vector2(660, 684), "P2: J/L move  I jump  K crouch  ; light  : heavy  ] special  P break", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
-	draw_string(font, Vector2(20, 708), "Hold back to block (down-back for low)   F1: hitboxes   F2: P2 CPU on/off   Esc: quit", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
+	draw_string(font, Vector2(20, 708), "Special + fwd: thrust / + down: anti-air   Back = block   F1: hitboxes   F2: P2 CPU   Esc: quit", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
 
 
 func _draw_bar(rect: Rect2, ratio: float, anchor_right: bool) -> void:

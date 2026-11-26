@@ -69,6 +69,13 @@ var combo_hits := [0, 0]
 var combo_damage := [0, 0]
 var combo_timer := [0, 0]
 
+## 技の結果を伝える文字(例: ANTI-AIR)。HUD が表示する。
+const FEEDBACK_FRAMES := 50
+var feedback_text := ""
+var feedback_position := Vector2.ZERO
+var feedback_color := Color.WHITE
+var feedback_timer := 0
+
 
 func _ready() -> void:
 	_setup_input()
@@ -147,6 +154,8 @@ func _physics_process(delta: float) -> void:
 	_cleanup_projectiles()
 	_update_combo_timers()
 	_update_screen_shake()
+	if feedback_timer > 0:
+		feedback_timer -= 1
 	hud.queue_redraw()
 
 
@@ -177,6 +186,7 @@ func _start_round() -> void:
 	combo_timer = [0, 0]
 	_shake_frames = 0
 	camera.offset = Vector2.ZERO
+	feedback_timer = 0
 	p1.reset(Vector2(START_X[0], GROUND_Y), 1)
 	p2.reset(Vector2(START_X[1], GROUND_Y), -1)
 	for f: Fighter in [p1, p2]:
@@ -207,8 +217,8 @@ func _check_hits() -> void:
 	var hit_p2 := _hits(p1, p2)
 	var hit_p1 := _hits(p2, p1)
 	# 相打ちでは先に適用した側の攻撃データが消えるので、両方先に取っておく
-	var data_p1: Dictionary = p1.get_attack_data() if hit_p2 else {}
-	var data_p2: Dictionary = p2.get_attack_data() if hit_p1 else {}
+	var data_p1: MoveData = p1.get_attack_data() if hit_p2 else null
+	var data_p2: MoveData = p2.get_attack_data() if hit_p1 else null
 	if hit_p2:
 		_apply_hit(p1, p2, data_p1)
 	if hit_p1:
@@ -221,19 +231,22 @@ func _check_hits() -> void:
 func _hits(attacker: Fighter, defender: Fighter) -> bool:
 	if not attacker.is_hitbox_active():
 		return false
-	if not defender.can_be_hit_by(attacker.get_attack_data()):
+	if not defender.can_be_hit_by(attacker.get_attack_data(), not attacker.is_on_ground()):
 		return false
 	return attacker.get_hitbox().intersects(defender.get_hurtbox())
 
 
-func _apply_hit(attacker: Fighter, defender: Fighter, data: Dictionary) -> void:
+func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 	attacker.on_attack_contact()
 	var was_stunned := defender.state == Fighter.State.HITSTUN
+	var was_airborne := not defender.is_on_ground()
 	var hp_before := defender.health
 	var blocked := defender.take_hit(data, attacker.facing)
 	if not blocked:
 		_register_hit(attacker, was_stunned, hp_before - defender.health)
-	var stop: int = data["blockstop"] if blocked else data["hitstop"]
+		if was_airborne and data.air_hit_label != "":
+			_show_feedback(data.air_hit_label, defender, Color(1.0, 0.85, 0.3))
+	var stop: int = data.blockstop if blocked else data.hitstop
 	attacker.apply_stop(stop)
 	defender.apply_stop(stop, BLOCK_SHAKE if blocked else HIT_SHAKE)
 	_shake_for_contact(stop, blocked)
@@ -280,22 +293,23 @@ func _check_projectile_hits() -> void:
 		if a.is_queued_for_deletion():
 			continue
 		var target := a.shooter.opponent
-		if a.get_hitbox().intersects(target.get_hurtbox()) and target.can_be_hit_by(Projectile.DATA):
+		if a.get_hitbox().intersects(target.get_hurtbox()) and target.can_be_hit_by(a.move):
 			var was_stunned := target.state == Fighter.State.HITSTUN
 			var hp_before := target.health
-			var blocked := target.take_hit(Projectile.DATA, a.direction)
+			var blocked := target.take_hit(a.move, a.direction)
 			if not blocked:
 				_register_hit(a.shooter, was_stunned, hp_before - target.health)
 			# 撃った側は止めず、食らった側だけ止める
-			var stop: int = Projectile.DATA["blockstop"] if blocked else Projectile.DATA["hitstop"]
+			var stop: int = a.move.blockstop if blocked else a.move.hitstop
 			target.apply_stop(stop, BLOCK_SHAKE if blocked else HIT_SHAKE)
 			_shake_for_contact(stop, blocked)
 			a.queue_free()
 
 
-func _on_projectile_fired(shooter: Fighter, spawn_position: Vector2, direction: int) -> void:
+func _on_projectile_fired(shooter: Fighter, spawn_position: Vector2, direction: int, move: MoveData) -> void:
 	var proj := Projectile.new()
 	proj.shooter = shooter
+	proj.move = move
 	proj.direction = direction
 	proj.color = shooter.body_color
 	proj.position = spawn_position
@@ -324,6 +338,14 @@ func _clear_projectiles() -> void:
 	projectiles.clear()
 	p1.projectile_active = false
 	p2.projectile_active = false
+
+
+## 技の結果を、当たった相手の頭上に文字で出す
+func _show_feedback(text: String, target: Fighter, color: Color) -> void:
+	feedback_text = text
+	feedback_position = target.position + Vector2(0, -230)
+	feedback_color = color
+	feedback_timer = FEEDBACK_FRAMES
 
 
 # --- 画面のゆれ ---
