@@ -64,6 +64,15 @@ const ATTACKS := {
 		"knockback": 380.0, "hitstop": 10, "guard": "high",
 		"offset": Vector2(55, -10), "size": Vector2(80, 50),
 	},
+	# 崩し: リーチが短いガード不能攻撃(投げの代わり)。
+	# 地上で、のけぞり・ガード硬直中でない相手にだけ当たる。外すと隙が大きい。
+	"guard_break": {
+		"startup": 7, "active": 2, "recovery": 25,
+		"damage": 100, "hitstun": 24, "blockstun": 0,
+		"knockback": 380.0, "hitstop": 12, "guard": "unblockable",
+		"ground_only": true,
+		"offset": Vector2(45, -100), "size": Vector2(36, 70),
+	},
 	# 必殺技: 飛び道具。startup 経過時に弾を発射する(本体に攻撃判定はない)。
 	# offset/size は腕の描画用。
 	"special": {
@@ -155,6 +164,9 @@ func _update_ground() -> void:
 	var down := _input_down()
 	if _just_pressed("special") and not projectile_active:
 		_start_attack("special")
+		return
+	if _just_pressed("break"):
+		_start_attack("guard_break")
 		return
 	if _just_pressed("light"):
 		_start_attack("crouch_light" if down else "light")
@@ -282,6 +294,8 @@ func is_on_ground() -> bool:
 ## 相手と逆方向を押していればガード(地上のみ)。
 ## guard が "low" ならしゃがみガード、"high" なら立ちガードが必要。
 func is_blocking(guard := "mid") -> bool:
+	if guard == "unblockable":
+		return false
 	if not is_on_ground():
 		return false
 	if not state in [State.IDLE, State.WALK, State.CROUCH, State.BLOCKSTUN]:
@@ -324,6 +338,16 @@ func get_hurtbox() -> Rect2:
 
 func _local_hurtbox() -> Rect2:
 	return CROUCH_HURTBOX if crouched else HURTBOX
+
+
+## この攻撃を受けうる状態か。崩し(ground_only)は空中・のけぞり中・ガード硬直中の相手には当たらない。
+func can_be_hit_by(data: Dictionary) -> bool:
+	if state == State.KO:
+		return false
+	if data.get("ground_only", false):
+		if not is_on_ground() or state == State.HITSTUN or state == State.BLOCKSTUN:
+			return false
+	return true
 
 
 ## 攻撃を受ける。ガードしたら true を返す。
@@ -414,6 +438,12 @@ func _draw() -> void:
 		var reach := 20.0 + (far - 20.0) * extent
 		var arm := Rect2(Vector2(minf(0.0, facing * reach), hb.position.y), Vector2(reach, hb.size.y))
 		draw_rect(arm, col.darkened(0.25))
+		# 崩しは手を紫に光らせて見分けやすくする
+		if current_attack == "guard_break":
+			var hand_x := facing * reach
+			var glow := 0.5 if state_frame <= startup else 1.0
+			draw_circle(Vector2(hand_x, offset.y), 16.0, Color(0.75, 0.3, 1.0, 0.45 * glow))
+			draw_circle(Vector2(hand_x, offset.y), 9.0, Color(0.9, 0.6, 1.0, glow))
 		# 飛び道具の溜め
 		if d.get("projectile", false) and state_frame <= startup:
 			var t := float(state_frame) / startup

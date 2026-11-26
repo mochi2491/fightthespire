@@ -19,6 +19,7 @@ const KEYMAP := {
 	"p1_light": [KEY_F],
 	"p1_heavy": [KEY_G],
 	"p1_special": [KEY_H],
+	"p1_break": [KEY_R],
 	"p2_left": [KEY_J],
 	"p2_right": [KEY_L],
 	"p2_up": [KEY_I],
@@ -27,6 +28,7 @@ const KEYMAP := {
 	"p2_heavy": [KEY_APOSTROPHE, KEY_KP_2],
 	# 日本語キーボードの「]」(Enterの左)。英語キーボードでは「\」の位置。
 	"p2_special": [KEY_BACKSLASH, KEY_KP_3],
+	"p2_break": [KEY_P, KEY_KP_4],
 }
 
 @onready var p1: Fighter = $Fighters/P1
@@ -158,8 +160,8 @@ func _end_round(time_up: bool) -> void:
 
 ## 両者の攻撃判定を先に調べてから適用する(相打ちに対応)
 func _check_hits() -> void:
-	var hit_p2 := p1.is_hitbox_active() and p1.get_hitbox().intersects(p2.get_hurtbox())
-	var hit_p1 := p2.is_hitbox_active() and p2.get_hitbox().intersects(p1.get_hurtbox())
+	var hit_p2 := _hits(p1, p2)
+	var hit_p1 := _hits(p2, p1)
 	if hit_p2:
 		_apply_hit(p1, p2)
 	if hit_p1:
@@ -167,6 +169,14 @@ func _check_hits() -> void:
 	_check_projectile_hits()
 	if p1.health == 0 or p2.health == 0:
 		_end_round(false)
+
+
+func _hits(attacker: Fighter, defender: Fighter) -> bool:
+	if not attacker.is_hitbox_active():
+		return false
+	if not defender.can_be_hit_by(attacker.get_attack_data()):
+		return false
+	return attacker.get_hitbox().intersects(defender.get_hurtbox())
 
 
 func _apply_hit(attacker: Fighter, defender: Fighter) -> void:
