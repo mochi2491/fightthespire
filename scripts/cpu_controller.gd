@@ -242,7 +242,7 @@ func _neutral(opp: Fighter, dist: float) -> void:
 			_set_plan("walk_back", 10, 20)
 	else:
 		if r < 0.22:
-			_attack("light")
+			_attack("stand_light")
 		elif r < 0.4:
 			_attack("crouch_light")
 		elif r < 0.52:
@@ -253,7 +253,7 @@ func _neutral(opp: Fighter, dist: float) -> void:
 			_set_plan("guard", 12, 25)
 			_guard_crouch = _rng.randf() < 0.6
 		elif r < 0.93:
-			_attack("heavy")
+			_attack("stand_heavy")
 		else:
 			_set_plan("walk_back", 8, 16)
 
@@ -288,9 +288,9 @@ func _attack(attack_name: String) -> void:
 	dir = 0
 	down = attack_name.begins_with("crouch_")
 	match attack_name:
-		"light", "crouch_light":
+		"stand_light", "crouch_light":
 			_press("light")
-		"heavy", "crouch_heavy":
+		"stand_heavy", "crouch_heavy":
 			_press("heavy")
 		"guard_break":
 			_press("break")

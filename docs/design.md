@@ -239,7 +239,7 @@
 | キャラクター | `characters/*.tres`(`CharacterData`) | 体力・歩く速さ・ジャンプ・技の一覧 |
 | 技 | キャラの `moves` の中(`MoveData`) | フレーム・ダメージ・判定・ガード属性・突進・無敵・飛び道具・表示文字 |
 
-技名(キー): `light` / `heavy` / `crouch_light` / `crouch_heavy` / `air_light` / `air_heavy` / `guard_break` / `special` / `special_forward` / `special_down` / `special_back`
+技名(キー): `stand_light` / `stand_heavy` / `crouch_light` / `crouch_heavy` / `air_light` / `air_heavy` / `guard_break` / `special` / `special_forward` / `special_down` / `special_back`
 
 キャラに無い方向の必殺技を入力した場合は、ボタンだけの必殺技(`special`)が出る。
 

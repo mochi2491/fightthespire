@@ -277,8 +277,8 @@ moves = {
 "crouch_heavy": SubResource("Resource_ym1xp"),
 "crouch_light": SubResource("Resource_rh6k8"),
 "guard_break": SubResource("Resource_qpdqs"),
-"heavy": SubResource("Resource_2fmul"),
-"light": SubResource("Resource_mw8nc"),
+"stand_heavy": SubResource("Resource_2fmul"),
+"stand_light": SubResource("Resource_mw8nc"),
 "special": SubResource("Resource_kegy2"),
 "special_down": SubResource("Resource_4ygnt"),
 "special_forward": SubResource("Resource_0pcos")

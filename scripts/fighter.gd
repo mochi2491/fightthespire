@@ -164,10 +164,10 @@ func _update_ground() -> void:
 		_start_attack("guard_break")
 		return
 	if _just_pressed("light"):
-		_start_attack("crouch_light" if down else "light")
+		_start_attack("crouch_light" if down else "stand_light")
 		return
 	if _just_pressed("heavy"):
-		_start_attack("crouch_heavy" if down else "heavy")
+		_start_attack("crouch_heavy" if down else "stand_heavy")
 		return
 	if _input_up():
 		crouched = false
