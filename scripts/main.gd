@@ -1,0 +1,202 @@
+extends Node2D
+## 試合の進行(ラウンド・タイマー・勝敗)と、キャラ同士の当たり判定・押し合いを管理する。
+
+enum Phase { INTRO, FIGHT, ROUND_END, MATCH_END }
+
+const STAGE_LEFT := 60.0
+const STAGE_RIGHT := 1220.0
+const GROUND_Y := 600.0
+const START_X := [440.0, 840.0]
+const ROUND_TIME := 99
+const WINS_NEEDED := 2
+
+## キー配置(physical_keycode なので日本語キーボードでも位置で決まる)
+const KEYMAP := {
+	"p1_left": [KEY_A],
+	"p1_right": [KEY_D],
+	"p1_up": [KEY_W],
+	"p1_light": [KEY_F],
+	"p1_heavy": [KEY_G],
+	"p2_left": [KEY_LEFT],
+	"p2_right": [KEY_RIGHT],
+	"p2_up": [KEY_UP],
+	"p2_light": [KEY_K, KEY_KP_1],
+	"p2_heavy": [KEY_L, KEY_KP_2],
+}
+
+@onready var p1: Fighter = $Fighters/P1
+@onready var p2: Fighter = $Fighters/P2
+@onready var hud: Hud = $HUDLayer/HUD
+
+var phase := Phase.INTRO
+var phase_frame := 0
+var round_number := 1
+var wins := [0, 0]
+var time_left := ROUND_TIME
+var _time_frames := 0
+var message := ""
+var sub_message := ""
+
+
+func _ready() -> void:
+	_setup_input()
+	p1.opponent = p2
+	p2.opponent = p1
+	for f: Fighter in [p1, p2]:
+		f.ground_y = GROUND_Y
+		f.stage_left = STAGE_LEFT
+		f.stage_right = STAGE_RIGHT
+	hud.main = self
+	_start_round()
+
+
+func _setup_input() -> void:
+	for action: String in KEYMAP:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action)
+		for key: Key in KEYMAP[action]:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = key
+			InputMap.action_add_event(action, ev)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_F1:
+				Fighter.show_hitboxes = not Fighter.show_hitboxes
+			KEY_ESCAPE:
+				get_tree().quit()
+
+
+func _physics_process(delta: float) -> void:
+	phase_frame += 1
+	match phase:
+		Phase.INTRO:
+			message = "ROUND %d" % round_number if phase_frame < 60 else "FIGHT!"
+			if phase_frame >= 90:
+				_set_phase(Phase.FIGHT)
+		Phase.FIGHT:
+			_time_frames += 1
+			if _time_frames >= 60:
+				_time_frames = 0
+				time_left -= 1
+				if time_left <= 0:
+					_end_round(true)
+		Phase.ROUND_END:
+			if phase_frame >= 150:
+				if wins[0] >= WINS_NEEDED or wins[1] >= WINS_NEEDED:
+					_set_phase(Phase.MATCH_END)
+				else:
+					round_number += 1
+					_start_round()
+		Phase.MATCH_END:
+			if Input.is_action_just_pressed("ui_accept"):
+				wins = [0, 0]
+				round_number = 1
+				_start_round()
+
+	p1.tick(delta)
+	p2.tick(delta)
+	_resolve_push()
+	if phase == Phase.FIGHT:
+		_check_hits()
+	hud.queue_redraw()
+
+
+func _set_phase(new_phase: Phase) -> void:
+	phase = new_phase
+	phase_frame = 0
+	match phase:
+		Phase.INTRO:
+			sub_message = ""
+		Phase.FIGHT:
+			message = ""
+			p1.input_enabled = true
+			p2.input_enabled = true
+		Phase.MATCH_END:
+			message = "P%d WINS!" % (1 if wins[0] > wins[1] else 2)
+			sub_message = "Press ENTER to rematch"
+
+
+func _start_round() -> void:
+	p1.reset(Vector2(START_X[0], GROUND_Y), 1)
+	p2.reset(Vector2(START_X[1], GROUND_Y), -1)
+	time_left = ROUND_TIME
+	_time_frames = 0
+	_set_phase(Phase.INTRO)
+
+
+func _end_round(time_up: bool) -> void:
+	p1.input_enabled = false
+	p2.input_enabled = false
+	var winner := -1
+	if p1.health > p2.health:
+		winner = 0
+	elif p2.health > p1.health:
+		winner = 1
+	if winner >= 0:
+		wins[winner] += 1
+	message = "TIME UP" if time_up else "K.O."
+	sub_message = "DRAW" if winner < 0 else "P%d WINS" % (winner + 1)
+	_set_phase(Phase.ROUND_END)
+
+
+## 両者の攻撃判定を先に調べてから適用する(相打ちに対応)
+func _check_hits() -> void:
+	var hit_p2 := p1.is_hitbox_active() and p1.get_hitbox().intersects(p2.get_hurtbox())
+	var hit_p1 := p2.is_hitbox_active() and p2.get_hitbox().intersects(p1.get_hurtbox())
+	if hit_p2:
+		_apply_hit(p1, p2)
+	if hit_p1:
+		_apply_hit(p2, p1)
+	if p1.health == 0 or p2.health == 0:
+		_end_round(false)
+
+
+func _apply_hit(attacker: Fighter, defender: Fighter) -> void:
+	var data := attacker.get_attack_data()
+	attacker.attack_has_hit = true
+	var blocked := defender.take_hit(data, attacker.facing)
+	var stop: int = data["hitstop"]
+	if blocked:
+		stop = stop * 2 / 3
+	attacker.hitstop = maxi(attacker.hitstop, stop)
+	defender.hitstop = maxi(defender.hitstop, stop)
+
+
+## キャラ同士が重ならないように押し出す
+func _resolve_push() -> void:
+	if p1.state == Fighter.State.KO or p2.state == Fighter.State.KO:
+		return
+	var dx := p2.position.x - p1.position.x
+	var dy := absf(p2.position.y - p1.position.y)
+	var min_dist := Fighter.PUSH_WIDTH
+	if absf(dx) >= min_dist or dy >= 140.0:
+		return
+	var dir := signf(dx)
+	if dir == 0.0:
+		dir = float(p1.facing)
+	var overlap := min_dist - absf(dx)
+	p1.position.x -= dir * overlap / 2.0
+	p2.position.x += dir * overlap / 2.0
+	# 壁際では片方だけが押される
+	for f: Fighter in [p1, p2]:
+		f.position.x = clampf(f.position.x, STAGE_LEFT, STAGE_RIGHT)
+	var gap := absf(p2.position.x - p1.position.x)
+	if gap < min_dist:
+		var fix := min_dist - gap
+		if p1.position.x <= STAGE_LEFT + 0.1 or p1.position.x >= STAGE_RIGHT - 0.1:
+			p2.position.x += dir * fix
+		else:
+			p1.position.x -= dir * fix
+
+
+# --- 背景(仮) ---
+
+func _draw() -> void:
+	draw_rect(Rect2(0, 0, 1280, GROUND_Y), Color(0.16, 0.18, 0.28))
+	draw_rect(Rect2(0, GROUND_Y * 0.55, 1280, GROUND_Y * 0.45), Color(0.22, 0.2, 0.32))
+	draw_rect(Rect2(0, GROUND_Y, 1280, 720 - GROUND_Y), Color(0.32, 0.27, 0.24))
+	draw_line(Vector2(0, GROUND_Y), Vector2(1280, GROUND_Y), Color(0.55, 0.48, 0.4), 3.0)

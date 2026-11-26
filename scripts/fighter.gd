@@ -1,0 +1,328 @@
+class_name Fighter
+extends Node2D
+## 格闘ゲームのキャラクター1体。
+## 物理・入力・攻撃をフレーム単位(60fps)で処理する。
+## 処理順を揃えるため、main.gd が毎物理フレーム tick() を呼ぶ。
+
+signal health_changed(current: int, max_value: int)
+
+enum State { IDLE, WALK, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO }
+
+const GRAVITY := 2600.0
+const WALK_SPEED := 300.0
+const BACK_WALK_SPEED := 230.0
+const JUMP_VELOCITY := -950.0
+const JUMP_FORWARD_SPEED := 300.0
+const FRICTION := 2000.0
+## 食らい判定(足元が原点)
+const HURTBOX := Rect2(-30, -182, 60, 182)
+## 押し合い判定の幅
+const PUSH_WIDTH := 60.0
+
+## 攻撃データ。フレーム数は60fps基準。
+## startup: 発生まで / active: 判定持続 / recovery: 硬直
+const ATTACKS := {
+	"light": {
+		"startup": 4, "active": 3, "recovery": 9,
+		"damage": 60, "hitstun": 15, "blockstun": 9,
+		"knockback": 260.0, "hitstop": 7,
+		"offset": Vector2(60, -115), "size": Vector2(70, 24),
+	},
+	"heavy": {
+		"startup": 10, "active": 4, "recovery": 20,
+		"damage": 140, "hitstun": 22, "blockstun": 14,
+		"knockback": 480.0, "hitstop": 11,
+		"offset": Vector2(70, -90), "size": Vector2(90, 36),
+	},
+}
+
+## F1キーで当たり判定を表示する
+static var show_hitboxes := false
+
+@export var player_id := 1
+@export var body_color := Color(0.3, 0.55, 0.95)
+@export var max_health := 1000
+
+var health := 1000
+var velocity := Vector2.ZERO
+var facing := 1
+var state: State = State.IDLE
+var state_frame := 0
+var current_attack := ""
+var attack_has_hit := false
+var stun_frames := 0
+var hitstop := 0
+var input_enabled := false
+var opponent: Fighter
+
+var ground_y := 600.0
+var stage_left := 0.0
+var stage_right := 1280.0
+
+var _prefix := ""
+
+
+func _ready() -> void:
+	_prefix = "p%d_" % player_id
+	health = max_health
+
+
+func reset(start_position: Vector2, start_facing: int) -> void:
+	position = start_position
+	velocity = Vector2.ZERO
+	facing = start_facing
+	health = max_health
+	stun_frames = 0
+	hitstop = 0
+	current_attack = ""
+	attack_has_hit = false
+	input_enabled = false
+	_set_state(State.IDLE)
+	health_changed.emit(health, max_health)
+	queue_redraw()
+
+
+func tick(delta: float) -> void:
+	if hitstop > 0:
+		hitstop -= 1
+		return
+	state_frame += 1
+	match state:
+		State.IDLE, State.WALK:
+			_update_ground()
+		State.JUMP:
+			_update_air()
+		State.ATTACK:
+			_update_attack()
+		State.HITSTUN, State.BLOCKSTUN:
+			stun_frames -= 1
+			if stun_frames <= 0 and is_on_ground():
+				_set_state(State.IDLE)
+	_apply_physics(delta)
+	if state == State.IDLE or state == State.WALK:
+		_face_opponent()
+	queue_redraw()
+
+
+# --- 状態ごとの更新 ---
+
+func _update_ground() -> void:
+	var dir := _input_dir()
+	if _just_pressed("light"):
+		_start_attack("light")
+		return
+	if _just_pressed("heavy"):
+		_start_attack("heavy")
+		return
+	if input_enabled and Input.is_action_pressed(_prefix + "up"):
+		velocity = Vector2(dir * JUMP_FORWARD_SPEED, JUMP_VELOCITY)
+		_set_state(State.JUMP)
+		return
+	if dir == 0:
+		velocity.x = 0.0
+		if state != State.IDLE:
+			_set_state(State.IDLE)
+	else:
+		velocity.x = dir * (WALK_SPEED if dir == facing else BACK_WALK_SPEED)
+		if state != State.WALK:
+			_set_state(State.WALK)
+
+
+func _update_air() -> void:
+	if _just_pressed("light"):
+		_start_attack("light")
+	elif _just_pressed("heavy"):
+		_start_attack("heavy")
+
+
+func _update_attack() -> void:
+	var d: Dictionary = ATTACKS[current_attack]
+	var total: int = d["startup"] + d["active"] + d["recovery"]
+	if state_frame >= total:
+		current_attack = ""
+		_set_state(State.IDLE if is_on_ground() else State.JUMP)
+
+
+func _start_attack(attack_name: String) -> void:
+	current_attack = attack_name
+	attack_has_hit = false
+	if is_on_ground():
+		velocity.x = 0.0
+	_set_state(State.ATTACK)
+
+
+func _apply_physics(delta: float) -> void:
+	var was_airborne := not is_on_ground()
+	if was_airborne or velocity.y < 0.0:
+		velocity.y += GRAVITY * delta
+	position += velocity * delta
+	if position.y >= ground_y:
+		position.y = ground_y
+		velocity.y = 0.0
+		if was_airborne:
+			_on_land()
+	if is_on_ground() and state in [State.ATTACK, State.HITSTUN, State.BLOCKSTUN, State.KO]:
+		velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
+	position.x = clampf(position.x, stage_left, stage_right)
+
+
+func _on_land() -> void:
+	match state:
+		State.JUMP, State.ATTACK:
+			# 空中攻撃は着地でキャンセル
+			current_attack = ""
+			velocity.x = 0.0
+			_set_state(State.IDLE)
+
+
+func _set_state(new_state: State) -> void:
+	state = new_state
+	state_frame = 0
+
+
+func _face_opponent() -> void:
+	if opponent == null:
+		return
+	var dx := opponent.position.x - position.x
+	if absf(dx) > 1.0:
+		facing = 1 if dx > 0.0 else -1
+
+
+# --- 入力 ---
+
+func _input_dir() -> int:
+	if not input_enabled:
+		return 0
+	return int(signf(Input.get_axis(_prefix + "left", _prefix + "right")))
+
+
+func _just_pressed(action: String) -> bool:
+	return input_enabled and Input.is_action_just_pressed(_prefix + action)
+
+
+# --- 判定(main.gd から使う) ---
+
+func is_on_ground() -> bool:
+	return position.y >= ground_y - 0.5
+
+
+## 相手と逆方向を押していればガード(地上のみ)
+func is_blocking() -> bool:
+	if not is_on_ground():
+		return false
+	if state != State.IDLE and state != State.WALK and state != State.BLOCKSTUN:
+		return false
+	return _input_dir() == -facing
+
+
+func is_hitbox_active() -> bool:
+	if state != State.ATTACK or attack_has_hit:
+		return false
+	var d: Dictionary = ATTACKS[current_attack]
+	var startup: int = d["startup"]
+	var active: int = d["active"]
+	return state_frame > startup and state_frame <= startup + active
+
+
+func get_attack_data() -> Dictionary:
+	return ATTACKS[current_attack]
+
+
+func get_hitbox() -> Rect2:
+	var r := _local_hitbox(ATTACKS[current_attack])
+	r.position += position
+	return r
+
+
+func get_hurtbox() -> Rect2:
+	return Rect2(HURTBOX.position + position, HURTBOX.size)
+
+
+## 攻撃を受ける。ガードしたら true を返す。
+func take_hit(data: Dictionary, from_dir: int) -> bool:
+	if state == State.KO:
+		return false
+	var knockback: float = data["knockback"]
+	if is_blocking():
+		_set_state(State.BLOCKSTUN)
+		stun_frames = data["blockstun"]
+		velocity.x = from_dir * knockback * 0.7
+		queue_redraw()
+		return true
+	var damage: int = data["damage"]
+	health = maxi(health - damage, 0)
+	health_changed.emit(health, max_health)
+	current_attack = ""
+	if health == 0:
+		_set_state(State.KO)
+		velocity = Vector2(from_dir * 450.0, -650.0)
+	else:
+		_set_state(State.HITSTUN)
+		stun_frames = data["hitstun"]
+		velocity.x = from_dir * knockback
+		if not is_on_ground():
+			velocity.y = -400.0
+	queue_redraw()
+	return false
+
+
+func _local_hitbox(d: Dictionary) -> Rect2:
+	var offset: Vector2 = d["offset"]
+	var size: Vector2 = d["size"]
+	var center := Vector2(offset.x * facing, offset.y)
+	return Rect2(center - size / 2.0, size)
+
+
+# --- 描画(仮の図形。後でスプライトに差し替える) ---
+
+func _draw() -> void:
+	var col := body_color
+	match state:
+		State.HITSTUN:
+			col = Color.WHITE if posmod(state_frame, 6) < 3 else body_color
+		State.BLOCKSTUN:
+			col = body_color.lightened(0.35)
+		State.KO:
+			col = body_color.darkened(0.45)
+
+	# 影
+	var ground_local := ground_y - position.y
+	draw_rect(Rect2(-40, ground_local - 4, 80, 8), Color(0, 0, 0, 0.25))
+
+	if state == State.KO and is_on_ground():
+		draw_rect(Rect2(-70, -40, 140, 40), col)
+		draw_circle(Vector2(-facing * 90, -22), 22, col)
+		return
+
+	# 体と頭
+	draw_rect(Rect2(-30, -140, 60, 140), col)
+	draw_circle(Vector2(0, -160), 22, col)
+	draw_circle(Vector2(10 * facing, -164), 4, Color.BLACK)
+
+	# ガード
+	if state == State.BLOCKSTUN or (state != State.ATTACK and is_blocking()):
+		var shield_x := 28.0 if facing > 0 else -40.0
+		draw_rect(Rect2(shield_x, -150, 12, 90), Color(0.85, 0.95, 1.0, 0.85))
+
+	# 攻撃の腕
+	if state == State.ATTACK and current_attack != "":
+		var d: Dictionary = ATTACKS[current_attack]
+		var startup: int = d["startup"]
+		var active: int = d["active"]
+		var hb := _local_hitbox(d)
+		var offset: Vector2 = d["offset"]
+		var size: Vector2 = d["size"]
+		var far := offset.x + size.x / 2.0
+		var extent := 0.3
+		if state_frame > startup + active:
+			extent = 0.6
+		elif state_frame > startup:
+			extent = 1.0
+		var reach := 20.0 + (far - 20.0) * extent
+		var arm := Rect2(Vector2(minf(0.0, facing * reach), hb.position.y), Vector2(reach, hb.size.y))
+		draw_rect(arm, col.darkened(0.25))
+
+	if show_hitboxes:
+		draw_rect(HURTBOX, Color(0, 1, 0, 0.8), false, 2.0)
+		if is_hitbox_active():
+			draw_rect(_local_hitbox(ATTACKS[current_attack]), Color(1, 0, 0, 0.9), false, 2.0)
