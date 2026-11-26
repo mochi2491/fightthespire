@@ -65,6 +65,7 @@ func _ready() -> void:
 		f.stage_right = STAGE_RIGHT
 		f.projectile_fired.connect(_on_projectile_fired)
 	hud.main = self
+	set_p2_cpu(true)
 	_start_round()
 
 
@@ -84,6 +85,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.physical_keycode:
 			KEY_F1:
 				Fighter.show_hitboxes = not Fighter.show_hitboxes
+			KEY_F2:
+				set_p2_cpu(p2.cpu == null)
 			KEY_ESCAPE:
 				get_tree().quit()
 
@@ -115,6 +118,9 @@ func _physics_process(delta: float) -> void:
 				round_number = 1
 				_start_round()
 
+	for f: Fighter in [p1, p2]:
+		if f.cpu:
+			f.cpu.update(projectiles)
 	p1.tick(delta)
 	p2.tick(delta)
 	for proj in projectiles:
@@ -142,6 +148,11 @@ func _set_phase(new_phase: Phase) -> void:
 			sub_message = "Press ENTER to rematch"
 
 
+## 2P を CPU にする/人間に戻す(F2)
+func set_p2_cpu(enabled: bool) -> void:
+	p2.cpu = CpuController.new(p2) if enabled else null
+
+
 func _start_round() -> void:
 	_clear_projectiles()
 	combo_hits = [0, 0]
@@ -149,6 +160,9 @@ func _start_round() -> void:
 	combo_timer = [0, 0]
 	p1.reset(Vector2(START_X[0], GROUND_Y), 1)
 	p2.reset(Vector2(START_X[1], GROUND_Y), -1)
+	for f: Fighter in [p1, p2]:
+		if f.cpu:
+			f.cpu.reset()
 	time_left = ROUND_TIME
 	_time_frames = 0
 	_set_phase(Phase.INTRO)
@@ -173,10 +187,13 @@ func _end_round(time_up: bool) -> void:
 func _check_hits() -> void:
 	var hit_p2 := _hits(p1, p2)
 	var hit_p1 := _hits(p2, p1)
+	# 相打ちでは先に適用した側の攻撃データが消えるので、両方先に取っておく
+	var data_p1: Dictionary = p1.get_attack_data() if hit_p2 else {}
+	var data_p2: Dictionary = p2.get_attack_data() if hit_p1 else {}
 	if hit_p2:
-		_apply_hit(p1, p2)
+		_apply_hit(p1, p2, data_p1)
 	if hit_p1:
-		_apply_hit(p2, p1)
+		_apply_hit(p2, p1, data_p2)
 	_check_projectile_hits()
 	if p1.health == 0 or p2.health == 0:
 		_end_round(false)
@@ -190,8 +207,7 @@ func _hits(attacker: Fighter, defender: Fighter) -> bool:
 	return attacker.get_hitbox().intersects(defender.get_hurtbox())
 
 
-func _apply_hit(attacker: Fighter, defender: Fighter) -> void:
-	var data := attacker.get_attack_data()
+func _apply_hit(attacker: Fighter, defender: Fighter, data: Dictionary) -> void:
 	attacker.on_attack_contact()
 	var was_stunned := defender.state == Fighter.State.HITSTUN
 	var hp_before := defender.health

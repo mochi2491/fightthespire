@@ -129,6 +129,10 @@ var input_enabled := false
 var opponent: Fighter
 ## 自分の飛び道具が画面に残っているか(main.gd が管理)。1発ずつしか撃てない。
 var projectile_active := false
+## CPU が操作するときに設定する(null ならキーボード入力)
+var cpu: CpuController = null
+## 攻撃を出すたびに増える番号(CPU が「同じ攻撃に二度反応しない」ために使う)
+var attack_serial := 0
 ## 0より大きい間は必殺技キャンセルできる(on_attack_contact で開く)
 var cancel_window := 0
 
@@ -222,7 +226,7 @@ func _update_ground() -> void:
 	if _just_pressed("heavy"):
 		_start_attack("crouch_heavy" if down else "heavy")
 		return
-	if input_enabled and Input.is_action_pressed(_prefix + "up"):
+	if _input_up():
 		crouched = false
 		velocity.x = 0.0
 		_set_state(State.PREJUMP)
@@ -274,6 +278,7 @@ func _update_attack() -> void:
 
 func _start_attack(attack_name: String) -> void:
 	current_attack = attack_name
+	attack_serial += 1
 	attack_has_hit = false
 	cancel_window = 0
 	crouched = attack_name.begins_with("crouch_")
@@ -335,15 +340,33 @@ func _face_opponent() -> void:
 func _input_dir() -> int:
 	if not input_enabled:
 		return 0
+	if cpu:
+		return cpu.dir
 	return int(signf(Input.get_axis(_prefix + "left", _prefix + "right")))
 
 
 func _input_down() -> bool:
-	return input_enabled and Input.is_action_pressed(_prefix + "down")
+	if not input_enabled:
+		return false
+	if cpu:
+		return cpu.down
+	return Input.is_action_pressed(_prefix + "down")
+
+
+func _input_up() -> bool:
+	if not input_enabled:
+		return false
+	if cpu:
+		return cpu.up
+	return Input.is_action_pressed(_prefix + "up")
 
 
 func _just_pressed(action: String) -> bool:
-	return input_enabled and Input.is_action_just_pressed(_prefix + action)
+	if not input_enabled:
+		return false
+	if cpu:
+		return cpu.just_pressed(action)
+	return Input.is_action_just_pressed(_prefix + action)
 
 
 # --- 判定(main.gd から使う) ---

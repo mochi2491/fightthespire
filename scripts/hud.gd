@@ -21,7 +21,8 @@ func _draw() -> void:
 	_draw_bar(Rect2(740, BAR_Y, BAR_WIDTH, BAR_HEIGHT), float(p2.health) / p2.max_health, false)
 
 	draw_string(font, Vector2(40, BAR_Y + 54), "P1", HORIZONTAL_ALIGNMENT_LEFT, -1, 22)
-	draw_string(font, Vector2(1240 - 40, BAR_Y + 54), "P2", HORIZONTAL_ALIGNMENT_RIGHT, 40, 22)
+	var p2_label := "CPU  P2" if p2.cpu else "P2"
+	draw_string(font, Vector2(1240 - 200, BAR_Y + 54), p2_label, HORIZONTAL_ALIGNMENT_RIGHT, 200, 22)
 
 	# ラウンド勝利マーカー
 	for i in main.WINS_NEEDED:
@@ -59,7 +60,7 @@ func _draw() -> void:
 	var hint := Color(1, 1, 1, 0.6)
 	draw_string(font, Vector2(20, 684), "P1: A/D move  W jump  S crouch  F light  G heavy  H special  R break", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
 	draw_string(font, Vector2(660, 684), "P2: J/L move  I jump  K crouch  ; light  : heavy  ] special  P break", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
-	draw_string(font, Vector2(20, 708), "Hold back to block (down-back for low)   F1: hitboxes   Esc: quit", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
+	draw_string(font, Vector2(20, 708), "Hold back to block (down-back for low)   F1: hitboxes   F2: P2 CPU on/off   Esc: quit", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
 
 
 func _draw_bar(rect: Rect2, ratio: float, anchor_right: bool) -> void:
