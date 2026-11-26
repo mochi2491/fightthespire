@@ -246,7 +246,7 @@ func _check_projectile_hits() -> void:
 		if a.is_queued_for_deletion():
 			continue
 		var target := a.shooter.opponent
-		if a.get_hitbox().intersects(target.get_hurtbox()) and target.state != Fighter.State.KO:
+		if a.get_hitbox().intersects(target.get_hurtbox()) and target.can_be_hit_by(Projectile.DATA):
 			var stop: int = Projectile.DATA["hitstop"]
 			var was_stunned := target.state == Fighter.State.HITSTUN
 			var hp_before := target.health

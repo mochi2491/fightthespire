@@ -8,7 +8,7 @@ signal health_changed(current: int, max_value: int)
 ## 飛び道具を出すタイミングで発行。main.gd が弾を生成する。
 signal projectile_fired(shooter: Fighter, spawn_position: Vector2, direction: int)
 
-enum State { IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO }
+enum State { IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO, DOWN, WAKEUP }
 
 const GRAVITY := 2600.0
 const WALK_SPEED := 300.0
@@ -26,6 +26,7 @@ const PUSH_WIDTH := 60.0
 ## startup: 発生まで / active: 判定持続 / recovery: 硬直
 ## guard: "mid" 立ち・しゃがみどちらでもガード可 / "low" しゃがみガードのみ / "high" 立ちガードのみ
 ## cancelable: 当たった(ガードされた)後に必殺技でキャンセルできる
+## knockdown: 当たると相手を浮かせてダウンさせる(空中の相手に当てた攻撃は常にダウン)
 const ATTACKS := {
 	"light": {
 		"startup": 4, "active": 3, "recovery": 9,
@@ -53,7 +54,7 @@ const ATTACKS := {
 		"startup": 9, "active": 4, "recovery": 22,
 		"damage": 120, "hitstun": 20, "blockstun": 13,
 		"knockback": 400.0, "hitstop": 10, "guard": "low",
-		"cancelable": true,
+		"cancelable": true, "knockdown": true,
 		"offset": Vector2(75, -15), "size": Vector2(100, 26),
 	},
 	# 空中攻撃は斜め下に判定が出る。しゃがみガードできない(中段)。
@@ -75,7 +76,7 @@ const ATTACKS := {
 		"startup": 7, "active": 2, "recovery": 25,
 		"damage": 100, "hitstun": 24, "blockstun": 0,
 		"knockback": 380.0, "hitstop": 12, "guard": "unblockable",
-		"ground_only": true,
+		"ground_only": true, "knockdown": true,
 		"offset": Vector2(45, -100), "size": Vector2(36, 70),
 	},
 	# 必殺技: 飛び道具。startup 経過時に弾を発射する(本体に攻撃判定はない)。
@@ -85,6 +86,12 @@ const ATTACKS := {
 		"offset": Vector2(45, -110), "size": Vector2(30, 30),
 	},
 }
+
+## ダウン: 倒れている時間と起き上がりにかかる時間(どちらも無敵)
+const DOWN_FRAMES := 40
+const WAKEUP_FRAMES := 16
+## ダウン攻撃で浮く高さ(初速)
+const KNOCKDOWN_LAUNCH := -450.0
 
 ## 必殺技キャンセル: 攻撃が当たってから(ガードされてから)キャンセルできるフレーム数
 const CANCEL_WINDOW := 14
@@ -110,6 +117,8 @@ var current_attack := ""
 var attack_has_hit := false
 ## しゃがみ姿勢か(食らい判定と描画が変わる)
 var crouched := false
+## 着地したらダウンする(ダウン攻撃や空中で食らったとき)
+var knockdown_pending := false
 var stun_frames := 0
 var hitstop := 0
 var input_enabled := false
@@ -145,6 +154,7 @@ func reset(start_position: Vector2, start_facing: int) -> void:
 	attack_has_hit = false
 	crouched = false
 	cancel_window = 0
+	knockdown_pending = false
 	_special_buffer = 0
 	_cancel_flash = 0
 	input_enabled = false
@@ -169,7 +179,13 @@ func tick(delta: float) -> void:
 			_update_attack()
 		State.HITSTUN, State.BLOCKSTUN:
 			stun_frames -= 1
-			if stun_frames <= 0 and is_on_ground():
+			if stun_frames <= 0 and is_on_ground() and not knockdown_pending:
+				_to_neutral()
+		State.DOWN:
+			if state_frame >= DOWN_FRAMES:
+				_set_state(State.WAKEUP)
+		State.WAKEUP:
+			if state_frame >= WAKEUP_FRAMES:
 				_to_neutral()
 	_apply_physics(delta)
 	if state == State.IDLE or state == State.WALK or state == State.CROUCH:
@@ -274,7 +290,7 @@ func _apply_physics(delta: float) -> void:
 		velocity.y = 0.0
 		if was_airborne:
 			_on_land()
-	if is_on_ground() and state in [State.ATTACK, State.HITSTUN, State.BLOCKSTUN, State.KO]:
+	if is_on_ground() and state in [State.ATTACK, State.HITSTUN, State.BLOCKSTUN, State.KO, State.DOWN]:
 		velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
 	position.x = clampf(position.x, stage_left, stage_right)
 
@@ -286,6 +302,11 @@ func _on_land() -> void:
 			current_attack = ""
 			velocity.x = 0.0
 			_to_neutral()
+		State.HITSTUN:
+			if knockdown_pending:
+				knockdown_pending = false
+				crouched = false
+				_set_state(State.DOWN)
 
 
 func _set_state(new_state: State) -> void:
@@ -374,7 +395,8 @@ func _local_hurtbox() -> Rect2:
 
 ## この攻撃を受けうる状態か。崩し(ground_only)は空中・のけぞり中・ガード硬直中の相手には当たらない。
 func can_be_hit_by(data: Dictionary) -> bool:
-	if state == State.KO:
+	# KO・ダウン中・起き上がり中は無敵
+	if state == State.KO or state == State.DOWN or state == State.WAKEUP:
 		return false
 	if data.get("ground_only", false):
 		if not is_on_ground() or state == State.HITSTUN or state == State.BLOCKSTUN:
@@ -415,7 +437,13 @@ func take_hit(data: Dictionary, from_dir: int) -> bool:
 		stun_frames = data["hitstun"]
 		velocity.x = from_dir * knockback
 		if not is_on_ground():
+			# 空中で食らったら着地でダウン
+			knockdown_pending = true
 			velocity.y = -400.0
+		elif data.get("knockdown", false):
+			knockdown_pending = true
+			crouched = false
+			velocity.y = KNOCKDOWN_LAUNCH
 	queue_redraw()
 	return false
 
@@ -443,9 +471,19 @@ func _draw() -> void:
 	var ground_local := ground_y - position.y
 	draw_rect(Rect2(-40, ground_local - 4, 80, 8), Color(0, 0, 0, 0.25))
 
-	if state == State.KO and is_on_ground():
+	if (state == State.KO or state == State.DOWN) and is_on_ground():
 		draw_rect(Rect2(-70, -40, 140, 40), col)
 		draw_circle(Vector2(-facing * 90, -22), 22, col)
+		return
+
+	# 起き上がり: 寝た姿勢からしゃがみ姿勢へ。無敵なので点滅させる
+	if state == State.WAKEUP:
+		var t := float(state_frame) / WAKEUP_FRAMES
+		var h := lerpf(40.0, 90.0, t)
+		var w := lerpf(110.0, 64.0, t)
+		var c := Color(col, 0.55 if posmod(state_frame, 4) < 2 else 0.9)
+		draw_rect(Rect2(-w / 2.0, -h, w, h), c)
+		draw_circle(Vector2(lerpf(-facing * 70.0, 0.0, t), -h - 20.0 * t), 22, c)
 		return
 
 	# 体と頭
