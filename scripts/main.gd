@@ -17,11 +17,11 @@ const KEYMAP := {
 	"p1_up": [KEY_W],
 	"p1_light": [KEY_F],
 	"p1_heavy": [KEY_G],
-	"p2_left": [KEY_LEFT],
-	"p2_right": [KEY_RIGHT],
-	"p2_up": [KEY_UP],
-	"p2_light": [KEY_K, KEY_KP_1],
-	"p2_heavy": [KEY_L, KEY_KP_2],
+	"p2_left": [KEY_J],
+	"p2_right": [KEY_L],
+	"p2_up": [KEY_I],
+	"p2_light": [KEY_SEMICOLON, KEY_KP_1],
+	"p2_heavy": [KEY_APOSTROPHE, KEY_KP_2],
 }
 
 @onready var p1: Fighter = $Fighters/P1
