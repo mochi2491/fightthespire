@@ -181,7 +181,7 @@ func _hits(attacker: Fighter, defender: Fighter) -> bool:
 
 func _apply_hit(attacker: Fighter, defender: Fighter) -> void:
 	var data := attacker.get_attack_data()
-	attacker.attack_has_hit = true
+	attacker.on_attack_contact()
 	var blocked := defender.take_hit(data, attacker.facing)
 	var stop: int = data["hitstop"]
 	if blocked:

@@ -25,11 +25,13 @@ const PUSH_WIDTH := 60.0
 ## 攻撃データ。フレーム数は60fps基準。
 ## startup: 発生まで / active: 判定持続 / recovery: 硬直
 ## guard: "mid" 立ち・しゃがみどちらでもガード可 / "low" しゃがみガードのみ / "high" 立ちガードのみ
+## cancelable: 当たった(ガードされた)後に必殺技でキャンセルできる
 const ATTACKS := {
 	"light": {
 		"startup": 4, "active": 3, "recovery": 9,
 		"damage": 60, "hitstun": 15, "blockstun": 9,
 		"knockback": 260.0, "hitstop": 7, "guard": "mid",
+		"cancelable": true,
 		# 高めなので、しゃがんだ相手には当たらない
 		"offset": Vector2(60, -125), "size": Vector2(70, 24),
 	},
@@ -37,18 +39,21 @@ const ATTACKS := {
 		"startup": 10, "active": 4, "recovery": 20,
 		"damage": 140, "hitstun": 22, "blockstun": 14,
 		"knockback": 480.0, "hitstop": 11, "guard": "mid",
+		"cancelable": true,
 		"offset": Vector2(70, -90), "size": Vector2(90, 36),
 	},
 	"crouch_light": {
 		"startup": 4, "active": 3, "recovery": 9,
 		"damage": 50, "hitstun": 14, "blockstun": 8,
 		"knockback": 220.0, "hitstop": 7, "guard": "low",
+		"cancelable": true,
 		"offset": Vector2(58, -25), "size": Vector2(70, 22),
 	},
 	"crouch_heavy": {
 		"startup": 9, "active": 4, "recovery": 22,
 		"damage": 120, "hitstun": 20, "blockstun": 13,
 		"knockback": 400.0, "hitstop": 10, "guard": "low",
+		"cancelable": true,
 		"offset": Vector2(75, -15), "size": Vector2(100, 26),
 	},
 	# 空中攻撃は斜め下に判定が出る。しゃがみガードできない(中段)。
@@ -81,6 +86,11 @@ const ATTACKS := {
 	},
 }
 
+## 必殺技キャンセル: 攻撃が当たってから(ガードされてから)キャンセルできるフレーム数
+const CANCEL_WINDOW := 14
+## 必殺技ボタンの先行入力を受け付けるフレーム数(ヒットストップ中の入力も拾う)
+const SPECIAL_BUFFER := 8
+
 ## 飛び道具の発射位置(足元からの相対)
 const PROJECTILE_SPAWN := Vector2(70, -110)
 
@@ -106,6 +116,11 @@ var input_enabled := false
 var opponent: Fighter
 ## 自分の飛び道具が画面に残っているか(main.gd が管理)。1発ずつしか撃てない。
 var projectile_active := false
+## 0より大きい間は必殺技キャンセルできる(on_attack_contact で開く)
+var cancel_window := 0
+
+var _special_buffer := 0
+var _cancel_flash := 0
 
 var ground_y := 600.0
 var stage_left := 0.0
@@ -129,6 +144,9 @@ func reset(start_position: Vector2, start_facing: int) -> void:
 	current_attack = ""
 	attack_has_hit = false
 	crouched = false
+	cancel_window = 0
+	_special_buffer = 0
+	_cancel_flash = 0
 	input_enabled = false
 	_set_state(State.IDLE)
 	health_changed.emit(health, max_health)
@@ -136,6 +154,8 @@ func reset(start_position: Vector2, start_facing: int) -> void:
 
 
 func tick(delta: float) -> void:
+	if _just_pressed("special"):
+		_special_buffer = SPECIAL_BUFFER
 	if hitstop > 0:
 		hitstop -= 1
 		return
@@ -154,6 +174,10 @@ func tick(delta: float) -> void:
 	_apply_physics(delta)
 	if state == State.IDLE or state == State.WALK or state == State.CROUCH:
 		_face_opponent()
+	if _special_buffer > 0:
+		_special_buffer -= 1
+	if _cancel_flash > 0:
+		_cancel_flash -= 1
 	queue_redraw()
 
 
@@ -205,6 +229,13 @@ func _update_air() -> void:
 
 func _update_attack() -> void:
 	var d: Dictionary = ATTACKS[current_attack]
+	if cancel_window > 0:
+		cancel_window -= 1
+		if d.get("cancelable", false) and _special_buffer > 0 and not projectile_active:
+			_special_buffer = 0
+			_cancel_flash = 10
+			_start_attack("special")
+			return
 	var total: int = d["startup"] + d["active"] + d["recovery"]
 	if d.get("projectile", false) and state_frame == int(d["startup"]) + 1:
 		var spawn := position + Vector2(PROJECTILE_SPAWN.x * facing, PROJECTILE_SPAWN.y)
@@ -220,6 +251,7 @@ func _update_attack() -> void:
 func _start_attack(attack_name: String) -> void:
 	current_attack = attack_name
 	attack_has_hit = false
+	cancel_window = 0
 	crouched = attack_name.begins_with("crouch_")
 	if is_on_ground():
 		velocity.x = 0.0
@@ -350,6 +382,12 @@ func can_be_hit_by(data: Dictionary) -> bool:
 	return true
 
 
+## 自分の攻撃が相手に当たった(ガードされた)ときに main.gd から呼ばれる
+func on_attack_contact() -> void:
+	attack_has_hit = true
+	cancel_window = CANCEL_WINDOW
+
+
 ## 攻撃を受ける。ガードしたら true を返す。
 func take_hit(data: Dictionary, from_dir: int) -> bool:
 	if state == State.KO:
@@ -367,6 +405,7 @@ func take_hit(data: Dictionary, from_dir: int) -> bool:
 	health = maxi(health - damage, 0)
 	health_changed.emit(health, max_health)
 	current_attack = ""
+	cancel_window = 0
 	if health == 0:
 		crouched = false
 		_set_state(State.KO)
@@ -448,6 +487,11 @@ func _draw() -> void:
 		if d.get("projectile", false) and state_frame <= startup:
 			var t := float(state_frame) / startup
 			draw_circle(Vector2(facing * reach, offset.y), 6.0 + 12.0 * t, Color(body_color.lightened(0.5), 0.8))
+
+	# 必殺技キャンセルの発光
+	if _cancel_flash > 0:
+		var r := 30.0 + (10 - _cancel_flash) * 9.0
+		draw_arc(Vector2(0, -100), r, 0.0, TAU, 32, Color(1, 1, 0.6, _cancel_flash / 10.0), 4.0)
 
 	if show_hitboxes:
 		draw_rect(_local_hurtbox(), Color(0, 1, 0, 0.8), false, 2.0)
