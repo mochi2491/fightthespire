@@ -31,11 +31,12 @@ const PUSH_WIDTH := 60.0
 ## guard: "mid" 立ち・しゃがみどちらでもガード可 / "low" しゃがみガードのみ / "high" 立ちガードのみ
 ## cancelable: 当たった(ガードされた)後に必殺技でキャンセルできる
 ## knockdown: 当たると相手を浮かせてダウンさせる(空中の相手に当てた攻撃は常にダウン)
+## hitstop: ヒット時に両者が止まるフレーム数 / blockstop: ガード時に両者が止まるフレーム数
 const ATTACKS := {
 	"light": {
 		"startup": 4, "active": 3, "recovery": 9,
 		"damage": 60, "hitstun": 15, "blockstun": 9,
-		"knockback": 260.0, "hitstop": 7, "guard": "mid",
+		"knockback": 260.0, "hitstop": 7, "blockstop": 4, "guard": "mid",
 		"cancelable": true,
 		# 高めなので、しゃがんだ相手には当たらない
 		"offset": Vector2(60, -125), "size": Vector2(70, 24),
@@ -43,21 +44,21 @@ const ATTACKS := {
 	"heavy": {
 		"startup": 10, "active": 4, "recovery": 20,
 		"damage": 140, "hitstun": 22, "blockstun": 14,
-		"knockback": 480.0, "hitstop": 11, "guard": "mid",
+		"knockback": 480.0, "hitstop": 11, "blockstop": 7, "guard": "mid",
 		"cancelable": true,
 		"offset": Vector2(70, -90), "size": Vector2(90, 36),
 	},
 	"crouch_light": {
 		"startup": 4, "active": 3, "recovery": 9,
 		"damage": 50, "hitstun": 14, "blockstun": 8,
-		"knockback": 220.0, "hitstop": 7, "guard": "low",
+		"knockback": 220.0, "hitstop": 7, "blockstop": 4, "guard": "low",
 		"cancelable": true,
 		"offset": Vector2(58, -25), "size": Vector2(70, 22),
 	},
 	"crouch_heavy": {
 		"startup": 9, "active": 4, "recovery": 22,
 		"damage": 120, "hitstun": 20, "blockstun": 13,
-		"knockback": 400.0, "hitstop": 10, "guard": "low",
+		"knockback": 400.0, "hitstop": 10, "blockstop": 6, "guard": "low",
 		"cancelable": true, "knockdown": true,
 		"offset": Vector2(75, -15), "size": Vector2(100, 26),
 	},
@@ -65,13 +66,13 @@ const ATTACKS := {
 	"air_light": {
 		"startup": 5, "active": 6, "recovery": 6,
 		"damage": 60, "hitstun": 15, "blockstun": 9,
-		"knockback": 240.0, "hitstop": 7, "guard": "high",
+		"knockback": 240.0, "hitstop": 7, "blockstop": 4, "guard": "high",
 		"offset": Vector2(45, -30), "size": Vector2(60, 40),
 	},
 	"air_heavy": {
 		"startup": 8, "active": 6, "recovery": 10,
 		"damage": 130, "hitstun": 20, "blockstun": 13,
-		"knockback": 380.0, "hitstop": 10, "guard": "high",
+		"knockback": 380.0, "hitstop": 10, "blockstop": 6, "guard": "high",
 		"offset": Vector2(55, -10), "size": Vector2(80, 50),
 	},
 	# 崩し: リーチが短いガード不能攻撃(投げの代わり)。
@@ -79,7 +80,7 @@ const ATTACKS := {
 	"guard_break": {
 		"startup": 7, "active": 2, "recovery": 25,
 		"damage": 100, "hitstun": 24, "blockstun": 0,
-		"knockback": 380.0, "hitstop": 12, "guard": "unblockable",
+		"knockback": 380.0, "hitstop": 12, "blockstop": 0, "guard": "unblockable",
 		"ground_only": true, "knockdown": true,
 		"offset": Vector2(45, -100), "size": Vector2(36, 70),
 	},
@@ -124,7 +125,10 @@ var crouched := false
 ## 着地したらダウンする(ダウン攻撃や空中で食らったとき)
 var knockdown_pending := false
 var stun_frames := 0
+## 残りのヒットストップ/ガードストップ(0になるまで動かない)
 var hitstop := 0
+## ストップ中の揺れ幅(攻撃を受けた側だけ揺らす)
+var _shake := 0.0
 var input_enabled := false
 var opponent: Fighter
 ## 自分の飛び道具が画面に残っているか(main.gd が管理)。1発ずつしか撃てない。
@@ -158,6 +162,7 @@ func reset(start_position: Vector2, start_facing: int) -> void:
 	health = max_health
 	stun_frames = 0
 	hitstop = 0
+	_shake = 0.0
 	current_attack = ""
 	attack_has_hit = false
 	crouched = false
@@ -176,6 +181,9 @@ func tick(delta: float) -> void:
 		_special_buffer = SPECIAL_BUFFER
 	if hitstop > 0:
 		hitstop -= 1
+		if hitstop == 0:
+			_shake = 0.0
+		queue_redraw()
 		return
 	state_frame += 1
 	match state:
@@ -436,6 +444,15 @@ func can_be_hit_by(data: Dictionary) -> bool:
 	return true
 
 
+## ヒットストップ/ガードストップをかける。shake は攻撃を受けた側の揺れ幅(px)。
+func apply_stop(frames: int, shake := 0.0) -> void:
+	if frames <= 0:
+		return
+	if frames >= hitstop:
+		_shake = shake
+	hitstop = maxi(hitstop, frames)
+
+
 ## 自分の攻撃が相手に当たった(ガードされた)ときに main.gd から呼ばれる
 func on_attack_contact() -> void:
 	attack_has_hit = true
@@ -490,6 +507,9 @@ func _local_hitbox(d: Dictionary) -> Rect2:
 # --- 描画(仮の図形。後でスプライトに差し替える) ---
 
 func _draw() -> void:
+	# ストップ中は左右に小刻みに揺らす
+	if hitstop > 0 and _shake > 0.0:
+		draw_set_transform(Vector2(_shake if hitstop % 2 == 0 else -_shake, 0.0))
 	var col := body_color
 	match state:
 		State.HITSTUN:

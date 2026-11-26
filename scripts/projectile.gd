@@ -7,7 +7,7 @@ const SIZE := Vector2(44, 32)
 ## 当たったときのデータ(Fighter.ATTACKS と同じ形式)
 const DATA := {
 	"damage": 80, "hitstun": 16, "blockstun": 12,
-	"knockback": 220.0, "hitstop": 8, "guard": "mid",
+	"knockback": 220.0, "hitstop": 8, "blockstop": 5, "guard": "mid",
 }
 
 var shooter: Fighter

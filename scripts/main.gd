@@ -9,6 +9,9 @@ const GROUND_Y := 600.0
 const START_X := [440.0, 840.0]
 const ROUND_TIME := 99
 const WINS_NEEDED := 2
+## ヒットストップ/ガードストップ中に攻撃を受けた側が揺れる幅(px)
+const HIT_SHAKE := 5.0
+const BLOCK_SHAKE := 2.0
 
 ## キー配置(physical_keycode なので日本語キーボードでも位置で決まる)
 const KEYMAP := {
@@ -214,11 +217,9 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: Dictionary) -> void:
 	var blocked := defender.take_hit(data, attacker.facing)
 	if not blocked:
 		_register_hit(attacker, was_stunned, hp_before - defender.health)
-	var stop: int = data["hitstop"]
-	if blocked:
-		stop = stop * 2 / 3
-	attacker.hitstop = maxi(attacker.hitstop, stop)
-	defender.hitstop = maxi(defender.hitstop, stop)
+	var stop: int = data["blockstop"] if blocked else data["hitstop"]
+	attacker.apply_stop(stop)
+	defender.apply_stop(stop, BLOCK_SHAKE if blocked else HIT_SHAKE)
 
 
 ## ヒットを記録する。相手がのけぞり中に当てたらコンボ継続、そうでなければ1ヒット目から。
@@ -263,16 +264,14 @@ func _check_projectile_hits() -> void:
 			continue
 		var target := a.shooter.opponent
 		if a.get_hitbox().intersects(target.get_hurtbox()) and target.can_be_hit_by(Projectile.DATA):
-			var stop: int = Projectile.DATA["hitstop"]
 			var was_stunned := target.state == Fighter.State.HITSTUN
 			var hp_before := target.health
 			var blocked := target.take_hit(Projectile.DATA, a.direction)
 			if not blocked:
 				_register_hit(a.shooter, was_stunned, hp_before - target.health)
-			if blocked:
-				stop = stop * 2 / 3
-			# 撃った側は止めず、食らった側だけヒットストップ
-			target.hitstop = maxi(target.hitstop, stop)
+			# 撃った側は止めず、食らった側だけ止める
+			var stop: int = Projectile.DATA["blockstop"] if blocked else Projectile.DATA["hitstop"]
+			target.apply_stop(stop, BLOCK_SHAKE if blocked else HIT_SHAKE)
 			a.queue_free()
 
 
