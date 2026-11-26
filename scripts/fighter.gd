@@ -16,6 +16,7 @@ const BACK_WALK_SPEED := 230.0
 const JUMP_VELOCITY := -950.0
 const JUMP_FORWARD_SPEED := 300.0
 ## ジャンプの移行フレーム(踏み込み)。この間は地上扱いで、ガードも攻撃もできない。
+## 投げ無敵(崩しが当たらない)だが、打撃は食らう。
 ## ジャンプの方向は踏み切る瞬間のレバー入力で決まる。
 const PREJUMP_FRAMES := 4
 const FRICTION := 2000.0
@@ -400,13 +401,14 @@ func _local_hurtbox() -> Rect2:
 	return CROUCH_HURTBOX if crouched else HURTBOX
 
 
-## この攻撃を受けうる状態か。崩し(ground_only)は空中・のけぞり中・ガード硬直中の相手には当たらない。
+## この攻撃を受けうる状態か。
+## 崩し(ground_only)は空中・踏み込み中・のけぞり中・ガード硬直中の相手には当たらない。
 func can_be_hit_by(data: Dictionary) -> bool:
 	# KO・ダウン中・起き上がり中は無敵
 	if state == State.KO or state == State.DOWN or state == State.WAKEUP:
 		return false
 	if data.get("ground_only", false):
-		if not is_on_ground() or state == State.HITSTUN or state == State.BLOCKSTUN:
+		if not is_on_ground() or state in [State.PREJUMP, State.HITSTUN, State.BLOCKSTUN]:
 			return false
 	return true
 
