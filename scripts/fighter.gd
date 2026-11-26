@@ -8,13 +8,16 @@ signal health_changed(current: int, max_value: int)
 ## 飛び道具を出すタイミングで発行。main.gd が弾を生成する。
 signal projectile_fired(shooter: Fighter, spawn_position: Vector2, direction: int)
 
-enum State { IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO, DOWN, WAKEUP }
+enum State { IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO, DOWN, WAKEUP, PREJUMP }
 
 const GRAVITY := 2600.0
 const WALK_SPEED := 300.0
 const BACK_WALK_SPEED := 230.0
 const JUMP_VELOCITY := -950.0
 const JUMP_FORWARD_SPEED := 300.0
+## ジャンプの移行フレーム(踏み込み)。この間は地上扱いで、ガードも攻撃もできない。
+## ジャンプの方向は踏み切る瞬間のレバー入力で決まる。
+const PREJUMP_FRAMES := 4
 const FRICTION := 2000.0
 ## 食らい判定(足元が原点)
 const HURTBOX := Rect2(-30, -182, 60, 182)
@@ -181,6 +184,10 @@ func tick(delta: float) -> void:
 			stun_frames -= 1
 			if stun_frames <= 0 and is_on_ground() and not knockdown_pending:
 				_to_neutral()
+		State.PREJUMP:
+			if state_frame >= PREJUMP_FRAMES:
+				velocity = Vector2(_input_dir() * JUMP_FORWARD_SPEED, JUMP_VELOCITY)
+				_set_state(State.JUMP)
 		State.DOWN:
 			if state_frame >= DOWN_FRAMES:
 				_set_state(State.WAKEUP)
@@ -216,8 +223,8 @@ func _update_ground() -> void:
 		return
 	if input_enabled and Input.is_action_pressed(_prefix + "up"):
 		crouched = false
-		velocity = Vector2(dir * JUMP_FORWARD_SPEED, JUMP_VELOCITY)
-		_set_state(State.JUMP)
+		velocity.x = 0.0
+		_set_state(State.PREJUMP)
 		return
 	if down:
 		velocity.x = 0.0
@@ -486,8 +493,12 @@ func _draw() -> void:
 		draw_circle(Vector2(lerpf(-facing * 70.0, 0.0, t), -h - 20.0 * t), 22, c)
 		return
 
-	# 体と頭
-	var body := Rect2(-32, -90, 64, 90) if crouched else Rect2(-30, -140, 60, 140)
+	# 体と頭(踏み込み中は少し縮む)
+	var body := Rect2(-30, -140, 60, 140)
+	if crouched:
+		body = Rect2(-32, -90, 64, 90)
+	elif state == State.PREJUMP:
+		body = Rect2(-34, -118, 68, 118)
 	draw_rect(body, col)
 	draw_circle(Vector2(0, body.position.y - 20), 22, col)
 	draw_circle(Vector2(10 * facing, body.position.y - 24), 4, Color.BLACK)
