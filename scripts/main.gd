@@ -47,6 +47,13 @@ var _time_frames := 0
 var message := ""
 var sub_message := ""
 
+## コンボ表示の残り時間(コンボが途切れてから消えるまで)
+const COMBO_LINGER := 60
+## コンボ情報。添字は攻撃側(0: P1, 1: P2)。
+var combo_hits := [0, 0]
+var combo_damage := [0, 0]
+var combo_timer := [0, 0]
+
 
 func _ready() -> void:
 	_setup_input()
@@ -116,6 +123,7 @@ func _physics_process(delta: float) -> void:
 	if phase == Phase.FIGHT:
 		_check_hits()
 	_cleanup_projectiles()
+	_update_combo_timers()
 	hud.queue_redraw()
 
 
@@ -136,6 +144,9 @@ func _set_phase(new_phase: Phase) -> void:
 
 func _start_round() -> void:
 	_clear_projectiles()
+	combo_hits = [0, 0]
+	combo_damage = [0, 0]
+	combo_timer = [0, 0]
 	p1.reset(Vector2(START_X[0], GROUND_Y), 1)
 	p2.reset(Vector2(START_X[1], GROUND_Y), -1)
 	time_left = ROUND_TIME
@@ -182,12 +193,42 @@ func _hits(attacker: Fighter, defender: Fighter) -> bool:
 func _apply_hit(attacker: Fighter, defender: Fighter) -> void:
 	var data := attacker.get_attack_data()
 	attacker.on_attack_contact()
+	var was_stunned := defender.state == Fighter.State.HITSTUN
+	var hp_before := defender.health
 	var blocked := defender.take_hit(data, attacker.facing)
+	if not blocked:
+		_register_hit(attacker, was_stunned, hp_before - defender.health)
 	var stop: int = data["hitstop"]
 	if blocked:
 		stop = stop * 2 / 3
 	attacker.hitstop = maxi(attacker.hitstop, stop)
 	defender.hitstop = maxi(defender.hitstop, stop)
+
+
+## ヒットを記録する。相手がのけぞり中に当てたらコンボ継続、そうでなければ1ヒット目から。
+func _register_hit(attacker: Fighter, was_stunned: bool, damage: int) -> void:
+	var i := 0 if attacker == p1 else 1
+	if was_stunned and combo_hits[i] > 0:
+		combo_hits[i] += 1
+		combo_damage[i] += damage
+	else:
+		combo_hits[i] = 1
+		combo_damage[i] = damage
+	combo_timer[i] = COMBO_LINGER
+
+
+## 相手がのけぞっている間はコンボ表示を維持し、抜けたらカウントダウンして消す
+func _update_combo_timers() -> void:
+	for i in 2:
+		var defender: Fighter = p2 if i == 0 else p1
+		var in_combo := defender.state == Fighter.State.HITSTUN or defender.state == Fighter.State.KO
+		if combo_hits[i] > 0 and in_combo and combo_timer[i] > 0:
+			combo_timer[i] = COMBO_LINGER
+		elif combo_timer[i] > 0:
+			combo_timer[i] -= 1
+			if combo_timer[i] == 0:
+				combo_hits[i] = 0
+				combo_damage[i] = 0
 
 
 ## 飛び道具同士は相殺、相手に当たったら消える
@@ -207,7 +248,11 @@ func _check_projectile_hits() -> void:
 		var target := a.shooter.opponent
 		if a.get_hitbox().intersects(target.get_hurtbox()) and target.state != Fighter.State.KO:
 			var stop: int = Projectile.DATA["hitstop"]
+			var was_stunned := target.state == Fighter.State.HITSTUN
+			var hp_before := target.health
 			var blocked := target.take_hit(Projectile.DATA, a.direction)
+			if not blocked:
+				_register_hit(a.shooter, was_stunned, hp_before - target.health)
 			if blocked:
 				stop = stop * 2 / 3
 			# 撃った側は止めず、食らった側だけヒットストップ

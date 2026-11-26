@@ -33,6 +33,22 @@ func _draw() -> void:
 	# タイマー
 	draw_string(font, Vector2(560, BAR_Y + 34), str(main.time_left), HORIZONTAL_ALIGNMENT_CENTER, 160, 44)
 
+	# コンボカウンター(2ヒット以上で表示、攻撃側の体力バーの下)
+	for i in 2:
+		var hits: int = main.combo_hits[i]
+		var timer: int = main.combo_timer[i]
+		if hits < 2 or timer <= 0:
+			continue
+		var alpha := clampf(timer / 20.0, 0.0, 1.0)
+		var align := HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT
+		var x := 40.0 if i == 0 else 840.0
+		var accent := Color(1.0, 0.85, 0.25, alpha)
+		draw_string_outline(font, Vector2(x, 150), "%d HITS" % hits, align, 400, 48, 8, Color(0, 0, 0, alpha))
+		draw_string(font, Vector2(x, 150), "%d HITS" % hits, align, 400, 48, accent)
+		var dmg_text := "%d DAMAGE" % main.combo_damage[i]
+		draw_string_outline(font, Vector2(x, 180), dmg_text, align, 400, 22, 6, Color(0, 0, 0, alpha))
+		draw_string(font, Vector2(x, 180), dmg_text, align, 400, 22, Color(1, 1, 1, alpha))
+
 	# 中央メッセージ
 	if main.message != "":
 		_draw_outlined(font, Vector2(0, 330), main.message, 80)
