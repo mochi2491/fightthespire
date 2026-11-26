@@ -15,11 +15,13 @@ const KEYMAP := {
 	"p1_left": [KEY_A],
 	"p1_right": [KEY_D],
 	"p1_up": [KEY_W],
+	"p1_down": [KEY_S],
 	"p1_light": [KEY_F],
 	"p1_heavy": [KEY_G],
 	"p2_left": [KEY_J],
 	"p2_right": [KEY_L],
 	"p2_up": [KEY_I],
+	"p2_down": [KEY_K],
 	"p2_light": [KEY_SEMICOLON, KEY_KP_1],
 	"p2_heavy": [KEY_APOSTROPHE, KEY_KP_2],
 }

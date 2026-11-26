@@ -6,7 +6,7 @@ extends Node2D
 
 signal health_changed(current: int, max_value: int)
 
-enum State { IDLE, WALK, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO }
+enum State { IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO }
 
 const GRAVITY := 2600.0
 const WALK_SPEED := 300.0
@@ -16,23 +16,51 @@ const JUMP_FORWARD_SPEED := 300.0
 const FRICTION := 2000.0
 ## 食らい判定(足元が原点)
 const HURTBOX := Rect2(-30, -182, 60, 182)
+const CROUCH_HURTBOX := Rect2(-32, -112, 64, 112)
 ## 押し合い判定の幅
 const PUSH_WIDTH := 60.0
 
 ## 攻撃データ。フレーム数は60fps基準。
 ## startup: 発生まで / active: 判定持続 / recovery: 硬直
+## guard: "mid" 立ち・しゃがみどちらでもガード可 / "low" しゃがみガードのみ / "high" 立ちガードのみ
 const ATTACKS := {
 	"light": {
 		"startup": 4, "active": 3, "recovery": 9,
 		"damage": 60, "hitstun": 15, "blockstun": 9,
-		"knockback": 260.0, "hitstop": 7,
-		"offset": Vector2(60, -115), "size": Vector2(70, 24),
+		"knockback": 260.0, "hitstop": 7, "guard": "mid",
+		# 高めなので、しゃがんだ相手には当たらない
+		"offset": Vector2(60, -125), "size": Vector2(70, 24),
 	},
 	"heavy": {
 		"startup": 10, "active": 4, "recovery": 20,
 		"damage": 140, "hitstun": 22, "blockstun": 14,
-		"knockback": 480.0, "hitstop": 11,
+		"knockback": 480.0, "hitstop": 11, "guard": "mid",
 		"offset": Vector2(70, -90), "size": Vector2(90, 36),
+	},
+	"crouch_light": {
+		"startup": 4, "active": 3, "recovery": 9,
+		"damage": 50, "hitstun": 14, "blockstun": 8,
+		"knockback": 220.0, "hitstop": 7, "guard": "low",
+		"offset": Vector2(58, -25), "size": Vector2(70, 22),
+	},
+	"crouch_heavy": {
+		"startup": 9, "active": 4, "recovery": 22,
+		"damage": 120, "hitstun": 20, "blockstun": 13,
+		"knockback": 400.0, "hitstop": 10, "guard": "low",
+		"offset": Vector2(75, -15), "size": Vector2(100, 26),
+	},
+	# 空中攻撃は斜め下に判定が出る。しゃがみガードできない(中段)。
+	"air_light": {
+		"startup": 5, "active": 6, "recovery": 6,
+		"damage": 60, "hitstun": 15, "blockstun": 9,
+		"knockback": 240.0, "hitstop": 7, "guard": "high",
+		"offset": Vector2(45, -30), "size": Vector2(60, 40),
+	},
+	"air_heavy": {
+		"startup": 8, "active": 6, "recovery": 10,
+		"damage": 130, "hitstun": 20, "blockstun": 13,
+		"knockback": 380.0, "hitstop": 10, "guard": "high",
+		"offset": Vector2(55, -10), "size": Vector2(80, 50),
 	},
 }
 
@@ -50,6 +78,8 @@ var state: State = State.IDLE
 var state_frame := 0
 var current_attack := ""
 var attack_has_hit := false
+## しゃがみ姿勢か(食らい判定と描画が変わる)
+var crouched := false
 var stun_frames := 0
 var hitstop := 0
 var input_enabled := false
@@ -76,6 +106,7 @@ func reset(start_position: Vector2, start_facing: int) -> void:
 	hitstop = 0
 	current_attack = ""
 	attack_has_hit = false
+	crouched = false
 	input_enabled = false
 	_set_state(State.IDLE)
 	health_changed.emit(health, max_health)
@@ -88,7 +119,7 @@ func tick(delta: float) -> void:
 		return
 	state_frame += 1
 	match state:
-		State.IDLE, State.WALK:
+		State.IDLE, State.WALK, State.CROUCH:
 			_update_ground()
 		State.JUMP:
 			_update_air()
@@ -97,9 +128,9 @@ func tick(delta: float) -> void:
 		State.HITSTUN, State.BLOCKSTUN:
 			stun_frames -= 1
 			if stun_frames <= 0 and is_on_ground():
-				_set_state(State.IDLE)
+				_to_neutral()
 	_apply_physics(delta)
-	if state == State.IDLE or state == State.WALK:
+	if state == State.IDLE or state == State.WALK or state == State.CROUCH:
 		_face_opponent()
 	queue_redraw()
 
@@ -108,16 +139,25 @@ func tick(delta: float) -> void:
 
 func _update_ground() -> void:
 	var dir := _input_dir()
+	var down := _input_down()
 	if _just_pressed("light"):
-		_start_attack("light")
+		_start_attack("crouch_light" if down else "light")
 		return
 	if _just_pressed("heavy"):
-		_start_attack("heavy")
+		_start_attack("crouch_heavy" if down else "heavy")
 		return
 	if input_enabled and Input.is_action_pressed(_prefix + "up"):
+		crouched = false
 		velocity = Vector2(dir * JUMP_FORWARD_SPEED, JUMP_VELOCITY)
 		_set_state(State.JUMP)
 		return
+	if down:
+		velocity.x = 0.0
+		crouched = true
+		if state != State.CROUCH:
+			_set_state(State.CROUCH)
+		return
+	crouched = false
 	if dir == 0:
 		velocity.x = 0.0
 		if state != State.IDLE:
@@ -130,9 +170,9 @@ func _update_ground() -> void:
 
 func _update_air() -> void:
 	if _just_pressed("light"):
-		_start_attack("light")
+		_start_attack("air_light")
 	elif _just_pressed("heavy"):
-		_start_attack("heavy")
+		_start_attack("air_heavy")
 
 
 func _update_attack() -> void:
@@ -140,15 +180,25 @@ func _update_attack() -> void:
 	var total: int = d["startup"] + d["active"] + d["recovery"]
 	if state_frame >= total:
 		current_attack = ""
-		_set_state(State.IDLE if is_on_ground() else State.JUMP)
+		if is_on_ground():
+			_to_neutral()
+		else:
+			_set_state(State.JUMP)
 
 
 func _start_attack(attack_name: String) -> void:
 	current_attack = attack_name
 	attack_has_hit = false
+	crouched = attack_name.begins_with("crouch_")
 	if is_on_ground():
 		velocity.x = 0.0
 	_set_state(State.ATTACK)
+
+
+## 地上で行動可能な状態に戻る(下を押していればしゃがみ)
+func _to_neutral() -> void:
+	crouched = _input_down()
+	_set_state(State.CROUCH if crouched else State.IDLE)
 
 
 func _apply_physics(delta: float) -> void:
@@ -172,7 +222,7 @@ func _on_land() -> void:
 			# 空中攻撃は着地でキャンセル
 			current_attack = ""
 			velocity.x = 0.0
-			_set_state(State.IDLE)
+			_to_neutral()
 
 
 func _set_state(new_state: State) -> void:
@@ -196,6 +246,10 @@ func _input_dir() -> int:
 	return int(signf(Input.get_axis(_prefix + "left", _prefix + "right")))
 
 
+func _input_down() -> bool:
+	return input_enabled and Input.is_action_pressed(_prefix + "down")
+
+
 func _just_pressed(action: String) -> bool:
 	return input_enabled and Input.is_action_just_pressed(_prefix + action)
 
@@ -206,13 +260,21 @@ func is_on_ground() -> bool:
 	return position.y >= ground_y - 0.5
 
 
-## 相手と逆方向を押していればガード(地上のみ)
-func is_blocking() -> bool:
+## 相手と逆方向を押していればガード(地上のみ)。
+## guard が "low" ならしゃがみガード、"high" なら立ちガードが必要。
+func is_blocking(guard := "mid") -> bool:
 	if not is_on_ground():
 		return false
-	if state != State.IDLE and state != State.WALK and state != State.BLOCKSTUN:
+	if not state in [State.IDLE, State.WALK, State.CROUCH, State.BLOCKSTUN]:
 		return false
-	return _input_dir() == -facing
+	if _input_dir() != -facing:
+		return false
+	var down := _input_down()
+	if guard == "low" and not down:
+		return false
+	if guard == "high" and down:
+		return false
+	return true
 
 
 func is_hitbox_active() -> bool:
@@ -235,7 +297,12 @@ func get_hitbox() -> Rect2:
 
 
 func get_hurtbox() -> Rect2:
-	return Rect2(HURTBOX.position + position, HURTBOX.size)
+	var box := _local_hurtbox()
+	return Rect2(box.position + position, box.size)
+
+
+func _local_hurtbox() -> Rect2:
+	return CROUCH_HURTBOX if crouched else HURTBOX
 
 
 ## 攻撃を受ける。ガードしたら true を返す。
@@ -243,7 +310,9 @@ func take_hit(data: Dictionary, from_dir: int) -> bool:
 	if state == State.KO:
 		return false
 	var knockback: float = data["knockback"]
-	if is_blocking():
+	var guard: String = data["guard"]
+	if is_blocking(guard):
+		crouched = _input_down()
 		_set_state(State.BLOCKSTUN)
 		stun_frames = data["blockstun"]
 		velocity.x = from_dir * knockback * 0.7
@@ -254,6 +323,7 @@ func take_hit(data: Dictionary, from_dir: int) -> bool:
 	health_changed.emit(health, max_health)
 	current_attack = ""
 	if health == 0:
+		crouched = false
 		_set_state(State.KO)
 		velocity = Vector2(from_dir * 450.0, -650.0)
 	else:
@@ -295,16 +365,18 @@ func _draw() -> void:
 		return
 
 	# 体と頭
-	draw_rect(Rect2(-30, -140, 60, 140), col)
-	draw_circle(Vector2(0, -160), 22, col)
-	draw_circle(Vector2(10 * facing, -164), 4, Color.BLACK)
+	var body := Rect2(-32, -90, 64, 90) if crouched else Rect2(-30, -140, 60, 140)
+	draw_rect(body, col)
+	draw_circle(Vector2(0, body.position.y - 20), 22, col)
+	draw_circle(Vector2(10 * facing, body.position.y - 24), 4, Color.BLACK)
 
 	# ガード
-	if state == State.BLOCKSTUN or (state != State.ATTACK and is_blocking()):
-		var shield_x := 28.0 if facing > 0 else -40.0
-		draw_rect(Rect2(shield_x, -150, 12, 90), Color(0.85, 0.95, 1.0, 0.85))
+	if state == State.BLOCKSTUN or (state != State.ATTACK and is_blocking("low" if crouched else "high")):
+		var shield_x := 30.0 if facing > 0 else -42.0
+		var shield := Rect2(shield_x, -100, 12, 85) if crouched else Rect2(shield_x, -150, 12, 90)
+		draw_rect(shield, Color(0.85, 0.95, 1.0, 0.85))
 
-	# 攻撃の腕
+	# 攻撃の腕(しゃがみ攻撃は足)
 	if state == State.ATTACK and current_attack != "":
 		var d: Dictionary = ATTACKS[current_attack]
 		var startup: int = d["startup"]
@@ -323,6 +395,6 @@ func _draw() -> void:
 		draw_rect(arm, col.darkened(0.25))
 
 	if show_hitboxes:
-		draw_rect(HURTBOX, Color(0, 1, 0, 0.8), false, 2.0)
+		draw_rect(_local_hurtbox(), Color(0, 1, 0, 0.8), false, 2.0)
 		if is_hitbox_active():
 			draw_rect(_local_hitbox(ATTACKS[current_attack]), Color(1, 0, 0, 0.9), false, 2.0)
