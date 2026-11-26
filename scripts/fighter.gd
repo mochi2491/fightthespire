@@ -7,6 +7,8 @@ extends Node2D
 signal health_changed(current: int, max_value: int)
 ## 飛び道具を出すタイミングで発行。main.gd が弾を生成する。
 signal projectile_fired(shooter: Fighter, spawn_position: Vector2, direction: int)
+## ダウン(またはKO)で地面に倒れた瞬間に発行
+signal knocked_down(fighter: Fighter)
 
 enum State { IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO, DOWN, WAKEUP, PREJUMP }
 
@@ -328,6 +330,9 @@ func _on_land() -> void:
 				knockdown_pending = false
 				crouched = false
 				_set_state(State.DOWN)
+				knocked_down.emit(self)
+		State.KO:
+			knocked_down.emit(self)
 
 
 func _set_state(new_state: State) -> void:

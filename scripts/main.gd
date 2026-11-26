@@ -13,6 +13,12 @@ const WINS_NEEDED := 2
 const HIT_SHAKE := 5.0
 const BLOCK_SHAKE := 2.0
 
+## 画面のゆれ(px と フレーム数)。ヒットはヒットストップに比例して強くなる。
+const SCREEN_SHAKE_HIT_PER_STOP := 0.6
+const SCREEN_SHAKE_BLOCK := 2.0
+const SCREEN_SHAKE_DOWN := 9.0
+const SCREEN_SHAKE_KO := 14.0
+
 ## キー配置(physical_keycode なので日本語キーボードでも位置で決まる)
 const KEYMAP := {
 	"p1_left": [KEY_A],
@@ -38,6 +44,12 @@ const KEYMAP := {
 @onready var p2: Fighter = $Fighters/P2
 @onready var hud: Hud = $HUDLayer/HUD
 @onready var projectile_layer: Node2D = $Projectiles
+@onready var camera: Camera2D = $Camera
+
+var _shake_strength := 0.0
+var _shake_frames := 0
+var _shake_total := 1
+var _shake_rng := RandomNumberGenerator.new()
 
 var projectiles: Array[Projectile] = []
 
@@ -67,6 +79,7 @@ func _ready() -> void:
 		f.stage_left = STAGE_LEFT
 		f.stage_right = STAGE_RIGHT
 		f.projectile_fired.connect(_on_projectile_fired)
+		f.knocked_down.connect(_on_knocked_down)
 	hud.main = self
 	set_p2_cpu(true)
 	_start_round()
@@ -133,6 +146,7 @@ func _physics_process(delta: float) -> void:
 		_check_hits()
 	_cleanup_projectiles()
 	_update_combo_timers()
+	_update_screen_shake()
 	hud.queue_redraw()
 
 
@@ -161,6 +175,8 @@ func _start_round() -> void:
 	combo_hits = [0, 0]
 	combo_damage = [0, 0]
 	combo_timer = [0, 0]
+	_shake_frames = 0
+	camera.offset = Vector2.ZERO
 	p1.reset(Vector2(START_X[0], GROUND_Y), 1)
 	p2.reset(Vector2(START_X[1], GROUND_Y), -1)
 	for f: Fighter in [p1, p2]:
@@ -220,6 +236,7 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: Dictionary) -> void:
 	var stop: int = data["blockstop"] if blocked else data["hitstop"]
 	attacker.apply_stop(stop)
 	defender.apply_stop(stop, BLOCK_SHAKE if blocked else HIT_SHAKE)
+	_shake_for_contact(stop, blocked)
 
 
 ## ヒットを記録する。相手がのけぞり中に当てたらコンボ継続、そうでなければ1ヒット目から。
@@ -272,6 +289,7 @@ func _check_projectile_hits() -> void:
 			# 撃った側は止めず、食らった側だけ止める
 			var stop: int = Projectile.DATA["blockstop"] if blocked else Projectile.DATA["hitstop"]
 			target.apply_stop(stop, BLOCK_SHAKE if blocked else HIT_SHAKE)
+			_shake_for_contact(stop, blocked)
 			a.queue_free()
 
 
@@ -308,6 +326,42 @@ func _clear_projectiles() -> void:
 	p2.projectile_active = false
 
 
+# --- 画面のゆれ ---
+
+## 画面をゆらす。すでにもっと強くゆれていれば上書きしない。
+func shake_screen(strength: float, frames: int) -> void:
+	var current := _shake_strength * float(_shake_frames) / float(_shake_total)
+	if strength < current:
+		return
+	_shake_strength = strength
+	_shake_frames = frames
+	_shake_total = maxi(frames, 1)
+
+
+func _shake_for_contact(stop: int, blocked: bool) -> void:
+	if blocked:
+		shake_screen(SCREEN_SHAKE_BLOCK, stop + 2)
+	else:
+		shake_screen(stop * SCREEN_SHAKE_HIT_PER_STOP, stop + 6)
+
+
+func _on_knocked_down(fighter: Fighter) -> void:
+	if fighter.state == Fighter.State.KO:
+		shake_screen(SCREEN_SHAKE_KO, 24)
+	else:
+		shake_screen(SCREEN_SHAKE_DOWN, 14)
+
+
+## カメラをランダムにずらし、時間とともに弱める(HUD はゆれない)
+func _update_screen_shake() -> void:
+	if _shake_frames <= 0:
+		camera.offset = Vector2.ZERO
+		return
+	_shake_frames -= 1
+	var s := _shake_strength * float(_shake_frames) / float(_shake_total)
+	camera.offset = Vector2(_shake_rng.randf_range(-s, s), _shake_rng.randf_range(-s, s))
+
+
 ## キャラ同士が重ならないように押し出す
 func _resolve_push() -> void:
 	if p1.state == Fighter.State.KO or p2.state == Fighter.State.KO:
@@ -338,7 +392,9 @@ func _resolve_push() -> void:
 # --- 背景(仮) ---
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 1280, GROUND_Y), Color(0.16, 0.18, 0.28))
-	draw_rect(Rect2(0, GROUND_Y * 0.55, 1280, GROUND_Y * 0.45), Color(0.22, 0.2, 0.32))
-	draw_rect(Rect2(0, GROUND_Y, 1280, 720 - GROUND_Y), Color(0.32, 0.27, 0.24))
-	draw_line(Vector2(0, GROUND_Y), Vector2(1280, GROUND_Y), Color(0.55, 0.48, 0.4), 3.0)
+	# 画面がゆれても端が見えないよう、画面より少し大きく描く
+	var m := 40.0
+	draw_rect(Rect2(-m, -m, 1280 + m * 2, GROUND_Y + m), Color(0.16, 0.18, 0.28))
+	draw_rect(Rect2(-m, GROUND_Y * 0.55, 1280 + m * 2, GROUND_Y * 0.45), Color(0.22, 0.2, 0.32))
+	draw_rect(Rect2(-m, GROUND_Y, 1280 + m * 2, 720 - GROUND_Y + m), Color(0.32, 0.27, 0.24))
+	draw_line(Vector2(-m, GROUND_Y), Vector2(1280 + m, GROUND_Y), Color(0.55, 0.48, 0.4), 3.0)
