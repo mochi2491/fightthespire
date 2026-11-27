@@ -37,7 +37,7 @@ const CANCEL_WINDOW := 14
 ## 方向(しゃがみ技か、どの必殺技か)は、押したときではなく技が出るときのレバーで決まる。
 const INPUT_BUFFER := 5
 ## 先行入力を受け付けるボタン
-const BUFFERED_BUTTONS := ["light", "heavy", "special"]
+const BUFFERED_BUTTONS := ["light", "heavy", "special", "break"]
 
 ## F1キーで当たり判定を表示する
 static var show_hitboxes := false
@@ -176,7 +176,8 @@ func _update_ground() -> void:
 			_consume("special")
 			_start_attack(special)
 			return
-	if _just_pressed("break") and character.has_move("guard_break"):
+	if _buffered("break") and character.has_move("guard_break"):
+		_consume("break")
 		_start_attack("guard_break")
 		return
 	if _buffered("light"):
