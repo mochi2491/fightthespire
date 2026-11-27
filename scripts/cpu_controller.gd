@@ -17,6 +17,16 @@ const PROJECTILE_REACT_DIST := 260.0
 const PROJECTILE_JUMP_MIN_DIST := 150.0
 
 const CLOSE_RANGE := 120.0
+
+# ジャンプの軌道に合わせた判断の値(相手との距離は中心どうし、高さは足元から)
+## 飛び込み: 降りながらこの距離まで近づいたら空中強を出す
+const JUMP_IN_ATTACK_DIST := 140.0
+## 対空必殺技(前+必殺技)を出す、降りてくる相手の高さと距離
+const AA_SPECIAL_HEIGHT := 270.0
+const AA_SPECIAL_DIST := 140.0
+## 通常技の対空(2強)を出す、降りてくる相手の高さと距離
+const AA_NORMAL_HEIGHT := 250.0
+const AA_NORMAL_DIST := 170.0
 const MID_RANGE := 380.0
 
 # Fighter が読む入力
@@ -83,7 +93,7 @@ func update(projectiles: Array) -> void:
 
 	# ジャンプ中: 降りながら相手に近づいたら空中攻撃
 	if me.state == Fighter.State.JUMP:
-		if _plan == "jump_in" and me.velocity.y > 0.0 and dist < 140.0:
+		if _plan == "jump_in" and me.velocity.y > 0.0 and dist < JUMP_IN_ATTACK_DIST:
 			_press("heavy")
 			_plan = ""
 		return
@@ -193,12 +203,12 @@ func _react_to_jump(seen: Dictionary, opp: Fighter, dist: float) -> bool:
 		dir = 0
 		down = false
 		if _plan == "anti_air_special":
-			if opp.velocity.y > 0.0 and height < 230.0 and dist < 115.0:
+			if opp.velocity.y > 0.0 and height < AA_SPECIAL_HEIGHT and dist < AA_SPECIAL_DIST:
 				# 対空必殺技は 前+必殺技
 				dir = me.facing
 				_press("special")
 				_plan = ""
-		elif opp.velocity.y > 0.0 and height < 210.0 and dist < 150.0:
+		elif opp.velocity.y > 0.0 and height < AA_NORMAL_HEIGHT and dist < AA_NORMAL_DIST:
 			# 通常技の対空は 2強
 			down = true
 			_press("heavy")
