@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CharacterData" load_steps=16 format=3]
+[gd_resource type="Resource" script_class="CharacterData" load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/move_data.gd" id="1_hs388"]
 [ext_resource type="Script" path="res://scripts/data/character_data.gd" id="2_mux80"]
@@ -354,6 +354,90 @@ projectile_size = Vector2(44, 32)
 projectile_offset = Vector2(70, -110)
 air_hit_label = ""
 
+[sub_resource type="Resource" id="Resource_lc2a1"]
+script = ExtResource("1_hs388")
+startup = 6
+active = 2
+recovery = 12
+damage = 50
+hitstun = 17
+blockstun = 11
+knockback = 240.0
+hitstop = 7
+blockstop = 4
+guard = "mid"
+strength = 0
+guard_damage = -1
+knockdown = false
+cancelable = true
+ground_only = false
+hitbox_offset = Vector2(65, -125)
+hitbox_size = Vector2(75, 24)
+advance_speed = 0.0
+air_invuln_start = 0
+air_invuln_end = 0
+projectile = false
+projectile_speed = 520.0
+projectile_size = Vector2(44, 32)
+projectile_offset = Vector2(70, -110)
+air_hit_label = ""
+
+[sub_resource type="Resource" id="Resource_lc3b2"]
+script = ExtResource("1_hs388")
+startup = 9
+active = 3
+recovery = 24
+damage = 80
+hitstun = 20
+blockstun = 12
+knockback = 320.0
+hitstop = 10
+blockstop = 6
+guard = "mid"
+strength = 0
+guard_damage = -1
+knockdown = true
+cancelable = false
+ground_only = false
+hitbox_offset = Vector2(70, -115)
+hitbox_size = Vector2(80, 34)
+advance_speed = 0.0
+air_invuln_start = 0
+air_invuln_end = 0
+projectile = false
+projectile_speed = 520.0
+projectile_size = Vector2(44, 32)
+projectile_offset = Vector2(70, -110)
+air_hit_label = ""
+
+[sub_resource type="Resource" id="Resource_mcl5c"]
+script = ExtResource("1_hs388")
+startup = 5
+active = 3
+recovery = 11
+damage = 70
+hitstun = 18
+blockstun = 15
+knockback = 220.0
+hitstop = 8
+blockstop = 5
+guard = "mid"
+strength = 1
+guard_damage = -1
+knockdown = false
+cancelable = true
+ground_only = false
+hitbox_offset = Vector2(50, -130)
+hitbox_size = Vector2(60, 30)
+advance_speed = 0.0
+air_invuln_start = 0
+air_invuln_end = 0
+projectile = false
+projectile_speed = 520.0
+projectile_size = Vector2(44, 32)
+projectile_offset = Vector2(70, -110)
+air_hit_label = ""
+
 [resource]
 script = ExtResource("2_mux80")
 display_name = "対空キャラ(仮)"
@@ -373,6 +457,9 @@ moves = {
 "special": SubResource("Resource_kegy2"),
 "special_back": SubResource("Resource_0pcos"),
 "special_forward": SubResource("Resource_4ygnt"),
+"stand_light_2": SubResource("Resource_lc2a1"),
+"stand_light_3": SubResource("Resource_lc3b2"),
+"stand_medium_close": SubResource("Resource_mcl5c"),
 "stand_heavy": SubResource("Resource_2fmul"),
 "stand_light": SubResource("Resource_mw8nc"),
 "stand_medium": SubResource("Resource_hs388")

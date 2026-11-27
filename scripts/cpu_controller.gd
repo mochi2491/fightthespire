@@ -306,7 +306,9 @@ func _attack(attack_name: String) -> void:
 		"stand_heavy", "crouch_heavy":
 			_press("heavy")
 		"throw":
-			_press("throw")
+			# 投げは弱+中の同時押し
+			_press("light")
+			_press("medium")
 		"special":
 			_press("special")
 	# 技のあと少し様子を見る

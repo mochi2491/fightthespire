@@ -29,7 +29,8 @@ const KEYMAP := {
 	"p1_light": [KEY_F],
 	"p1_medium": [KEY_G],
 	"p1_heavy": [KEY_H],
-	"p1_throw": [KEY_R],
+	"p1_system1": [KEY_R],
+	"p1_system2": [KEY_Y],
 	"p1_special": [KEY_T],
 	"p2_left": [KEY_J],
 	"p2_right": [KEY_L],
@@ -40,7 +41,9 @@ const KEYMAP := {
 	"p2_medium": [KEY_APOSTROPHE, KEY_KP_2],
 	# 日本語キーボードの「]」(Enterの左)。英語キーボードでは「\」の位置。
 	"p2_heavy": [KEY_BACKSLASH, KEY_KP_3],
-	"p2_throw": [KEY_P, KEY_KP_4],
+	"p2_system1": [KEY_P, KEY_KP_4],
+	# 日本語キーボードの「[」(@の右)。英語キーボードでは「]」の位置。
+	"p2_system2": [KEY_BRACKETRIGHT, KEY_KP_6],
 	# 日本語キーボードの「@」(Pの右)。英語キーボードでは「[」の位置。
 	"p2_special": [KEY_BRACKETLEFT, KEY_KP_5],
 }

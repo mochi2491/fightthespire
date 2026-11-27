@@ -13,7 +13,7 @@ signal knocked_down(fighter: Fighter)
 ## ガードブレイクされた瞬間に発行
 signal guard_crushed(fighter: Fighter)
 
-enum State { IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO, DOWN, WAKEUP, PREJUMP, GRABBED, TECH }
+enum State { IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO, DOWN, WAKEUP, PREJUMP, GRABBED, TECH, DASH, BACKSTEP }
 
 # --- 全キャラ共通の値 ---
 const GRAVITY := 2600.0
@@ -40,7 +40,25 @@ const CANCEL_WINDOW := 14
 ## 方向(しゃがみ技か、どの必殺技か)は、押したときではなく技が出るときのレバーで決まる。
 const INPUT_BUFFER := 5
 ## 先行入力を受け付けるボタン
-const BUFFERED_BUTTONS := ["light", "medium", "heavy", "special", "throw"]
+const BUFFERED_BUTTONS := ["light", "medium", "heavy", "special"]
+## 投げは弱と中の同時押し。2つをこのフレーム数以内に押すと投げになる(投げ抜けも同じ)。
+## 片方が先に出始めても、出始めのこのフレーム数以内なら投げに切り替わる。
+const THROW_INPUT_FRAMES := 2
+## 立ち中を押したとき、相手との距離(中心どうし)がこれ以内なら近距離版(stand_medium_close)が出る
+const CLOSE_MEDIUM_RANGE := 100.0
+## 5弱の追撃: ヒットかガードしたあと(必殺技キャンセルと同じ受付時間)に弱を押すと次の段が出る
+const LIGHT_CHAIN := {"stand_light": "stand_light_2", "stand_light_2": "stand_light_3"}
+## 投げに切り替えられる技(弱・中の通常技の出始め)
+const THROW_CONVERTIBLE := ["stand_light", "crouch_light", "stand_medium", "stand_medium_close", "crouch_medium"]
+## ステップ(全キャラ共通): 同じ方向を DASH_TAP_WINDOW 以内に2回入れる。前なら前ステップ、後ろならバックステップ。
+## 途中で止められず、無敵は無い。前半の *_MOVE_FRAMES だけ動き、残りは止まっている。
+const DASH_TAP_WINDOW := 12
+const DASH_FRAMES := 18
+const DASH_MOVE_FRAMES := 12
+const DASH_SPEED := 650.0
+const BACKSTEP_FRAMES := 22
+const BACKSTEP_MOVE_FRAMES := 14
+const BACKSTEP_SPEED := 520.0
 ## 投げ抜け: 崩しが当たったフレームを含めて THROW_TECH_FRAMES の間に崩しボタンを押すと抜けられる。
 ## 当たる前に押した分(先行入力)は数えない。
 const THROW_TECH_FRAMES := 3
@@ -97,6 +115,15 @@ var no_ko := false
 var actionable := false
 ## 崩しボタンを押してから何フレームたったか(0 ならこのフレームに押した)。投げ抜けの判定に使う。
 var throw_press_age := 99
+## 弱・中を押してから何フレームたったか(投げの同時押しの判定に使う)
+var _press_age := {"light": 99, "medium": 99}
+## ステップの2回入力の判定
+var _prev_dir := 0
+var _tap_dir := 0
+var _tap_timer := 0
+## 2回入力できたステップの向き(-1 / 1、0 なら無し)と、その先行入力の残り
+var _step_request := 0
+var _step_timer := 0
 ## 残っているガード耐久値の区切りの数と、今の耐久値
 var guard_segments := GUARD_SEGMENTS
 var guard_value := GUARD_SEGMENTS * GUARD_SEGMENT_SIZE
@@ -137,6 +164,11 @@ func reset(start_position: Vector2, start_facing: int) -> void:
 	knockdown_pending = false
 	_buffer.clear()
 	throw_press_age = 99
+	_press_age = {"light": 99, "medium": 99}
+	_prev_dir = 0
+	_tap_timer = 0
+	_step_request = 0
+	_step_timer = 0
 	guard_segments = GUARD_SEGMENTS
 	guard_value = guard_max()
 	_guard_regen_wait = 0
@@ -153,7 +185,7 @@ func tick(delta: float) -> void:
 		if _just_pressed(button):
 			# 押したフレームを含めて INPUT_BUFFER 先のフレームまで有効(このフレームの終わりに1減る)
 			_buffer[button] = INPUT_BUFFER + 1
-	throw_press_age = 0 if _just_pressed("throw") else mini(throw_press_age + 1, 99)
+	_update_throw_input()
 	if hitstop > 0:
 		hitstop -= 1
 		if hitstop == 0:
@@ -162,6 +194,7 @@ func tick(delta: float) -> void:
 		return
 	state_frame += 1
 	_regen_guard()
+	_update_taps()
 	match state:
 		State.IDLE, State.WALK, State.CROUCH:
 			actionable = true
@@ -174,6 +207,20 @@ func tick(delta: float) -> void:
 			stun_frames -= 1
 			if stun_frames <= 0 and is_on_ground() and not knockdown_pending:
 				# 硬直が終わったフレームから動ける(起き上がりと同じ)
+				_to_neutral()
+				actionable = true
+				_update_ground()
+		State.DASH:
+			if state_frame > DASH_MOVE_FRAMES:
+				velocity.x = 0.0
+			if state_frame >= DASH_FRAMES:
+				_to_neutral()
+				actionable = true
+				_update_ground()
+		State.BACKSTEP:
+			if state_frame > BACKSTEP_MOVE_FRAMES:
+				velocity.x = 0.0
+			if state_frame >= BACKSTEP_FRAMES:
 				_to_neutral()
 				actionable = true
 				_update_ground()
@@ -227,11 +274,16 @@ func _update_ground() -> void:
 		return
 	if _buffered("medium"):
 		_consume("medium")
-		_start_attack("crouch_medium" if down else "stand_medium")
+		_start_attack("crouch_medium" if down else _stand_medium_name())
 		return
 	if _buffered("heavy"):
 		_consume("heavy")
 		_start_attack("crouch_heavy" if down else "stand_heavy")
+		return
+	if _step_request != 0:
+		var forward := _step_request == facing
+		_step_request = 0
+		_start_step(forward)
 		return
 	if _input_up():
 		crouched = false
@@ -269,6 +321,11 @@ func _update_air() -> void:
 
 func _update_attack() -> void:
 	var m := current_move()
+	# 弱(中)が出始めたところで中(弱)も押されたら、投げに切り替える
+	if _buffered("throw") and state_frame <= THROW_INPUT_FRAMES and current_attack in THROW_CONVERTIBLE 			and is_on_ground() and character.has_move("throw"):
+		_consume("throw")
+		_start_attack("throw")
+		return
 	if cancel_window > 0:
 		cancel_window -= 1
 		if m.cancelable and _buffered("special"):
@@ -278,6 +335,12 @@ func _update_attack() -> void:
 				_cancel_flash = 10
 				_start_attack(special)
 				return
+		# 5弱の追撃
+		var next: String = LIGHT_CHAIN.get(current_attack, "")
+		if next != "" and _buffered("light") and character.has_move(next):
+			_consume("light")
+			_start_attack(next)
+			return
 	# 突進技: 発生〜判定持続の間は前に進む
 	if m.advance_speed != 0.0 and is_on_ground():
 		velocity.x = facing * m.advance_speed if state_frame <= m.startup + m.active else 0.0
@@ -290,6 +353,60 @@ func _update_attack() -> void:
 			_to_neutral()
 		else:
 			_set_state(State.JUMP)
+
+
+## 立ち中: 相手が近ければ近距離版
+func _stand_medium_name() -> String:
+	if opponent != null and character.has_move("stand_medium_close") 			and absf(opponent.position.x - position.x) <= CLOSE_MEDIUM_RANGE:
+		return "stand_medium_close"
+	return "stand_medium"
+
+
+func _start_step(forward: bool) -> void:
+	crouched = false
+	if forward:
+		velocity.x = facing * DASH_SPEED
+		_set_state(State.DASH)
+	else:
+		velocity.x = -facing * BACKSTEP_SPEED
+		_set_state(State.BACKSTEP)
+
+
+## 弱と中が THROW_INPUT_FRAMES 以内に押されたら、投げのボタンが押されたことにする。
+## このときは弱・中の先行入力を消す(弱や中が出ないように)。
+func _update_throw_input() -> void:
+	for b: String in ["light", "medium"]:
+		_press_age[b] = 0 if _just_pressed(b) else mini(_press_age[b] + 1, 99)
+	var l: int = _press_age["light"]
+	var m: int = _press_age["medium"]
+	if (l == 0 and m < THROW_INPUT_FRAMES) or (m == 0 and l < THROW_INPUT_FRAMES):
+		throw_press_age = 0
+		_buffer["throw"] = INPUT_BUFFER + 1
+		_buffer.erase("light")
+		_buffer.erase("medium")
+		_press_age = {"light": 99, "medium": 99}
+	else:
+		throw_press_age = mini(throw_press_age + 1, 99)
+
+
+## 同じ方向を2回入れたらステップの入力にする(動けるようになる INPUT_BUFFER 前まで受け付ける)
+func _update_taps() -> void:
+	var d := _input_dir()
+	if _tap_timer > 0:
+		_tap_timer -= 1
+	if _step_timer > 0:
+		_step_timer -= 1
+		if _step_timer == 0:
+			_step_request = 0
+	if d != 0 and d != _prev_dir:
+		if d == _tap_dir and _tap_timer > 0:
+			_step_request = d
+			_step_timer = INPUT_BUFFER + 1
+			_tap_timer = 0
+		else:
+			_tap_dir = d
+			_tap_timer = DASH_TAP_WINDOW
+	_prev_dir = d
 
 
 ## 必殺技ボタン+方向から、出す必殺技の名前を決める。出せなければ "" を返す。

@@ -5,6 +5,7 @@ extends Resource
 ##
 ## 技名(キー)の一覧:
 ##   stand_light / stand_medium / stand_heavy / crouch_light / crouch_medium / crouch_heavy
+##   stand_light_2 / stand_light_3(5弱の追撃) / stand_medium_close(近距離の立ち中)
 ##   air_light / air_medium / air_heavy / throw
 ##   special(必殺技) / special_forward(前+必殺技) / special_down(下+必殺技) / special_back(後ろ+必殺技)
 
