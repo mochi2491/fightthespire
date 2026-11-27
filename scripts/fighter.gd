@@ -79,6 +79,8 @@ const GUARD_REGEN_DELAY := 60
 const GUARD_REGEN_PER_FRAME := 5
 ## ガードブレイクされたときののけぞり
 const GUARD_CRUSH_STUN := 60
+## ガードさせたときのノックバック(ガードバック)の倍率。技の強さ(弱 / 中 / 強 / 必殺技)ごと
+const BLOCK_PUSH_SCALE := [0.7, 1.0, 1.3, 0.7]
 const TECH_PUSH := 840.0
 
 ## F1キーで当たり判定を表示する
@@ -721,7 +723,7 @@ func take_hit(move: MoveData, from_dir: int) -> bool:
 		crouched = _input_down()
 		_set_state(State.BLOCKSTUN)
 		stun_frames = move.blockstun
-		velocity.x = from_dir * move.knockback * 0.7
+		velocity.x = from_dir * move.knockback * BLOCK_PUSH_SCALE[move.strength]
 		queue_redraw()
 		return true
 	_jumping = false

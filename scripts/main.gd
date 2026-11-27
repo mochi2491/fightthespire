@@ -16,6 +16,8 @@ const BLOCK_SHAKE := 2.0
 ## 画面のゆれ(px と フレーム数)。ヒットはヒットストップに比例して強くなる。
 const SCREEN_SHAKE_HIT_PER_STOP := 0.6
 const SCREEN_SHAKE_BLOCK := 2.0
+## ガードさせたときの画面のゆれ。技の強さ(弱 / 中 / 強 / 必殺技)ごと
+const SCREEN_SHAKE_BLOCK_BY_STRENGTH := [2.0, 5.0, 8.0, 2.0]
 const SCREEN_SHAKE_DOWN := 9.0
 const SCREEN_SHAKE_KO := 14.0
 
@@ -393,7 +395,7 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 	var stop: int = data.blockstop if blocked else data.hitstop
 	attacker.apply_stop(stop)
 	defender.apply_stop(stop, BLOCK_SHAKE if blocked else HIT_SHAKE)
-	_shake_for_contact(stop, blocked)
+	_shake_for_contact(stop, blocked, data)
 
 
 ## ヒットを記録する。相手がのけぞり中に当てたらコンボ継続、そうでなければ1ヒット目から。
@@ -449,7 +451,7 @@ func _check_projectile_hits() -> void:
 			# 撃った側は止めず、食らった側だけ止める
 			var stop: int = a.move.blockstop if blocked else a.move.hitstop
 			target.apply_stop(stop, BLOCK_SHAKE if blocked else HIT_SHAKE)
-			_shake_for_contact(stop, blocked)
+			_shake_for_contact(stop, blocked, a.move)
 			a.queue_free()
 
 
@@ -507,9 +509,9 @@ func shake_screen(strength: float, frames: int) -> void:
 	_shake_total = maxi(frames, 1)
 
 
-func _shake_for_contact(stop: int, blocked: bool) -> void:
+func _shake_for_contact(stop: int, blocked: bool, data: MoveData) -> void:
 	if blocked:
-		shake_screen(SCREEN_SHAKE_BLOCK, stop + 2)
+		shake_screen(SCREEN_SHAKE_BLOCK_BY_STRENGTH[data.strength], stop + 2)
 	else:
 		shake_screen(stop * SCREEN_SHAKE_HIT_PER_STOP, stop + 6)
 

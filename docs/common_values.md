@@ -77,7 +77,8 @@
 | 自分でジャンプしている間の重力(鋭く飛ぶため強い) | 3900 | `Fighter.JUMP_GRAVITY` |
 | ジャンプの踏み込み(地上扱い。投げ無敵) | 4F | `Fighter.PREJUMP_FRAMES` |
 | 地上の摩擦(ノックバックなどが弱まる速さ) | 2000 | `Fighter.FRICTION` |
-| ガードされたときのノックバック | 技のノックバックの 0.7 倍 | `Fighter.take_hit()` |
+| ガードされたときのノックバック(ガードバック) | 技のノックバックの 弱 0.7 / 中 1.0 / 強 1.3 / 必殺技 0.7 倍 | `Fighter.BLOCK_PUSH_SCALE` |
+| ガードさせたときの画面のゆれ | 弱 2 / 中 5 / 強 8 / 必殺技 2 | `main.gd` の `SCREEN_SHAKE_BLOCK_BY_STRENGTH` |
 
 ## 体の大きさ
 
