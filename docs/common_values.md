@@ -1,0 +1,105 @@
+# 全キャラ共通の設定値
+
+仕組み(システム)ではなく、**数値として全キャラで同じにしている値**の一覧。仕組みの説明は [設計メモ](design.md) を参照。
+
+- 値はコードの定数で持っていて、キャラの .tres では変えられない。変えるときは「場所」の定数を書き換える。
+- 時間の単位はフレーム(1F = 1/60 秒)、距離と速さの単位はピクセル(速さは 1 秒あたり)。
+- 発生・全体フレームの数え方は一般的な格闘ゲームと同じ(技を出したフレームが 1F 目。設計メモ「フレームの数え方」)。
+- (仮) は遊びながら調整する前提の値。
+
+## 投げ
+
+| 項目 | 値 | 場所 |
+|---|---|---|
+| 発生 | 5F | `CharacterData.THROW_STARTUP` |
+| 持続 | 2F | `CharacterData.THROW_ACTIVE` |
+| 硬直 | 25F(全体 31F) | `CharacterData.THROW_RECOVERY` |
+| 判定の位置(中心。前向き、足元が原点) | (40, -100) | `CharacterData.THROW_HITBOX_OFFSET` |
+| 判定の大きさ | 30 × 70 | `CharacterData.THROW_HITBOX_SIZE` |
+| 同時押しの猶予(弱+中) | 2F | `Fighter.THROW_INPUT_FRAMES` |
+| 弱・中の出始めから投げに切り替わる猶予 | 2F | `Fighter.THROW_INPUT_FRAMES` |
+| 投げ抜けの猶予(掴まれたフレームを含む) | 3F | `Fighter.THROW_TECH_FRAMES` |
+| 投げ抜け後に動けない時間 | 16F(五分) | `Fighter.TECH_RECOVERY` |
+| 投げ抜け後に離れる速さ | 840 | `Fighter.TECH_PUSH` |
+
+ダメージ・のけぞり・ダウンなど、当てた後の状況はキャラごとに .tres で決める。
+
+## 入力
+
+| 項目 | 値 | 場所 |
+|---|---|---|
+| 先行入力の猶予 | 5F | `Fighter.INPUT_BUFFER` |
+| 前ステップ中に押したボタンの先行入力の猶予 | 8F | `Fighter.DASH_INPUT_BUFFER` |
+| 必殺技キャンセル・5弱の追撃の受付(当たってから) | 14F | `Fighter.CANCEL_WINDOW` |
+| ステップの2回入力の猶予 | 12F | `Fighter.DASH_TAP_WINDOW` |
+| 近距離の5中が出る距離(中心どうし) | 100 以内 | `Fighter.CLOSE_MEDIUM_RANGE` |
+
+## ステップ(仮)
+
+| 項目 | 値 | 場所 |
+|---|---|---|
+| 前ステップの全体 | 18F | `Fighter.DASH_FRAMES` |
+| 前ステップで動くフレーム | 最初の 12F | `Fighter.DASH_MOVE_FRAMES` |
+| 前ステップの速さ | 650(約 130 進む) | `Fighter.DASH_SPEED` |
+| バックステップの全体 | 22F | `Fighter.BACKSTEP_FRAMES` |
+| バックステップで動くフレーム | 最初の 14F | `Fighter.BACKSTEP_MOVE_FRAMES` |
+| バックステップの速さ | 520(約 120 下がる) | `Fighter.BACKSTEP_SPEED` |
+| 無敵 | なし | ― |
+
+## ガード耐久値・ガードブレイク(仮)
+
+| 項目 | 値 | 場所 |
+|---|---|---|
+| 区切りの数 | 4 | `Fighter.GUARD_SEGMENTS` |
+| 区切り1つの量 | 250(最大 1000) | `Fighter.GUARD_SEGMENT_SIZE` |
+| 削る量(技の `guard_damage` が -1 のとき) | 弱 50 / 中 80 / 強 120 / 必殺技 150 | `MoveData.get_guard_damage()` |
+| 回復が始まるまで(最後にガードしてから) | 60F | `Fighter.GUARD_REGEN_DELAY` |
+| 回復の速さ | 1F に 5 | `Fighter.GUARD_REGEN_PER_FRAME` |
+| ガードブレイクされたときののけぞり | 60F | `Fighter.GUARD_CRUSH_STUN` |
+| ガードブレイクした攻撃のダメージ | 0 | `Fighter.take_hit()` |
+
+## ダウン・起き上がり
+
+| 項目 | 値 | 場所 |
+|---|---|---|
+| 倒れている時間(無敵) | 40F | `Fighter.DOWN_FRAMES` |
+| 起き上がりにかかる時間(無敵) | 16F | `Fighter.WAKEUP_FRAMES` |
+| ダウン攻撃で浮く初速(上向き) | 450 | `Fighter.KNOCKDOWN_LAUNCH` |
+| 空中で食らったときに浮く初速(上向き) | 400 | `Fighter.take_hit()` |
+| KO で飛ぶ初速 | 横 450 / 上 650 | `Fighter.take_hit()` |
+
+## ジャンプ・物理
+
+| 項目 | 値 | 場所 |
+|---|---|---|
+| フレームレート | 60F / 秒 | プロジェクト設定 |
+| 重力 | 2600 | `Fighter.GRAVITY` |
+| ジャンプの踏み込み(地上扱い。投げ無敵) | 4F | `Fighter.PREJUMP_FRAMES` |
+| 地上の摩擦(ノックバックなどが弱まる速さ) | 2000 | `Fighter.FRICTION` |
+| ガードされたときのノックバック | 技のノックバックの 0.7 倍 | `Fighter.take_hit()` |
+
+## 体の大きさ
+
+| 項目 | 値 | 場所 |
+|---|---|---|
+| 立ちの食らい判定(足元が原点) | 幅 60 × 高さ 182 | `Fighter.HURTBOX` |
+| しゃがみの食らい判定 | 幅 64 × 高さ 112 | `Fighter.CROUCH_HURTBOX` |
+| 押し合い判定の幅 | 60 | `Fighter.PUSH_WIDTH` |
+
+## 試合
+
+| 項目 | 値 | 場所 |
+|---|---|---|
+| ラウンドの時間 | 99 秒 | `main.gd` の `ROUND_TIME` |
+| 勝ちに必要なラウンド数 | 2 | `main.gd` の `WINS_NEEDED` |
+| ステージの端(キャラの中心が動ける範囲) | x = 60 〜 1220 | `main.gd` の `STAGE_LEFT` / `STAGE_RIGHT` |
+| 開始位置 | x = 440 / 840(400 離れる) | `main.gd` の `START_X` |
+| 飛び道具 | 画面に1発まで | `Fighter.projectile_active` |
+
+## キャラごとに決める値(共通ではないもの)
+
+参考までに、ここに無い値はキャラごとに .tres で決める。
+
+- 体力(`max_health`)、歩きの速さ、ジャンプの高さと前後の速さ
+- 投げ以外の技の数値すべて(発生・持続・硬直・ダメージ・のけぞり・ガード硬直・判定・ガード削り量など)
+- 投げのダメージと、当てた後の状況

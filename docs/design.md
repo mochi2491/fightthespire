@@ -212,6 +212,7 @@
 |---|---|---|
 | キャラクター | `characters/*.tres`(`CharacterData`) | 体力・歩く速さ・ジャンプ・技の一覧 |
 | キャラの設計 | `docs/characters/*.md` | 気持ちいい瞬間・技の役割・弱点など |
+| 全キャラ共通の設定値 | [docs/common_values.md](common_values.md) | 投げのフレーム・ステップ・ガード耐久値など、全キャラで同じ数値の一覧 |
 | 技 | キャラの `moves` の中(`MoveData`) | フレーム・ダメージ・判定・ガード属性・突進・無敵・飛び道具・表示文字 |
 
 技名(キー): `stand_light` / `stand_light_2` / `stand_light_3` / `stand_medium` / `stand_medium_close` / `stand_heavy` / `crouch_light` / `crouch_medium` / `crouch_heavy` / `air_light` / `air_medium` / `air_heavy` / `throw` / `special` / `special_forward` / `special_down` / `special_back`
