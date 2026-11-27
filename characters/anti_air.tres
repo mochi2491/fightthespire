@@ -412,7 +412,7 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_mcl5c"]
 script = ExtResource("1_hs388")
-startup = 5
+startup = 7
 active = 3
 recovery = 11
 damage = 70
