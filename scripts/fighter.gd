@@ -76,8 +76,9 @@ const DASH_FRAMES := 18
 const DASH_MOVE_FRAMES := 10
 const DASH_SPEED := 1500.0
 const BACKSTEP_FRAMES := 22
-const BACKSTEP_MOVE_FRAMES := 14
-const BACKSTEP_SPEED := 520.0
+## バックステップも前ステップと同じく、踏み出しが一番速く BACKSTEP_MOVE_FRAMES かけて減速する(約 120 下がる)
+const BACKSTEP_MOVE_FRAMES := 11
+const BACKSTEP_SPEED := 1200.0
 ## 前ステップ中に押したボタンの先行入力の猶予。前ステップが終わる 8F 前までに押せば、終わった瞬間に出る
 const DASH_INPUT_BUFFER := 8
 ## 投げ抜け: 崩しが当たったフレームを含めて THROW_TECH_FRAMES の間に崩しボタンを押すと抜けられる。
@@ -266,8 +267,7 @@ func tick(delta: float) -> void:
 				actionable = true
 				_update_ground()
 		State.BACKSTEP:
-			if state_frame > BACKSTEP_MOVE_FRAMES:
-				velocity.x = 0.0
+			velocity.x = -facing * BACKSTEP_SPEED * maxf(1.0 - float(state_frame) / BACKSTEP_MOVE_FRAMES, 0.0)
 			if state_frame >= BACKSTEP_FRAMES:
 				_to_neutral()
 				actionable = true
@@ -943,12 +943,14 @@ func _draw() -> void:
 		draw_circle(Vector2(lerpf(-facing * 70.0, 0.0, t), -h - 20.0 * t), 22, c)
 		return
 
-	# 前ステップの踏み出し: 後ろに残像を残す
-	if state == State.DASH and state_frame < DASH_MOVE_FRAMES:
-		var fade := 1.0 - float(state_frame) / DASH_MOVE_FRAMES
+	# ステップの踏み出し: 動いてきた側に残像を残す(前ステップは後ろ、バックステップは前)
+	var step_move := DASH_MOVE_FRAMES if state == State.DASH else BACKSTEP_MOVE_FRAMES
+	if (state == State.DASH or state == State.BACKSTEP) and state_frame < step_move:
+		var fade := 1.0 - float(state_frame) / step_move
+		var trail := -facing if state == State.DASH else facing
 		for k in 2:
-			var back := -facing * (24.0 + 22.0 * k)
-			draw_rect(Rect2(back - 30, -140, 60, 140), Color(body_color, 0.28 * fade / (k + 1)))
+			var offset := trail * (24.0 + 22.0 * k)
+			draw_rect(Rect2(offset - 30, -140, 60, 140), Color(body_color, 0.28 * fade / (k + 1)))
 
 	# 体と頭(踏み込み中は少し縮む)
 	var body := Rect2(-30, -140, 60, 140)
