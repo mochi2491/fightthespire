@@ -64,7 +64,7 @@
 |---|---|---|
 | 発生 | 1F(押したフレームから取れる) | ― |
 | 取れる時間 | 4F | `Fighter.PARRY_ACTIVE` |
-| 空振りしたときの硬直 | 20F(全体 24F) | `Fighter.PARRY_RECOVERY` |
+| 空振りしたときの硬直 | 30F(全体 34F) | `Fighter.PARRY_RECOVERY` |
 | 打撃を取ったときの暗転 | 30F | `Fighter.PARRY_FREEZE` |
 | ゲージ | 使わない | ― |
 

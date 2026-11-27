@@ -50,7 +50,7 @@ const BUFFERED_BUTTONS := ["light", "medium", "heavy", "special", "system1"]
 ## 取ったらすぐ動けるようになる(ガード硬直が無い)。打撃を取ったときは PARRY_FREEZE の間暗転し、
 ## その間に押したボタンは先行入力として残る。空振りすると PARRY_RECOVERY の間動けない。
 const PARRY_ACTIVE := 4
-const PARRY_RECOVERY := 20
+const PARRY_RECOVERY := 30
 const PARRY_FREEZE := 30
 ## 投げは弱と中の同時押し。2つをこのフレーム数以内に押すと投げになる(投げ抜けも同じ)。
 ## 片方が先に出始めても、出始めのこのフレーム数以内なら投げに切り替わる。
@@ -847,7 +847,8 @@ func _draw() -> void:
 		State.TECH:
 			col = body_color.lightened(0.5)
 		State.PARRY:
-			col = body_color.lerp(Color(0.6, 1.0, 1.0), 0.6 if is_parrying() else 0.2)
+			# 受付中は明るく、空振りの硬直中はくすませる
+			col = body_color.lightened(0.45) if is_parrying() else body_color.lerp(Color(0.35, 0.35, 0.4), 0.6)
 
 	# 影
 	var ground_local := ground_y - position.y
@@ -877,6 +878,13 @@ func _draw() -> void:
 	draw_rect(body, col)
 	draw_circle(Vector2(0, body.position.y - 20), 22, col)
 	draw_circle(Vector2(10 * facing, body.position.y - 24), 4, Color.BLACK)
+
+	# 当身の受付中: 水色の太い縁取りと、前に構えた光の弧
+	if is_parrying():
+		draw_rect(body.grow(6), Color(0.5, 1.0, 1.0, 0.95), false, 5.0)
+		var center := Vector2(facing * 38.0, body.position.y + body.size.y * 0.45)
+		var start := -PI / 2.0 if facing > 0 else PI / 2.0
+		draw_arc(center, 48.0, start, start + PI * facing, 24, Color(0.6, 1.0, 1.0, 0.9), 6.0)
 
 	# 空中攻撃への無敵中は金色の縁取り
 	if is_air_invulnerable():
