@@ -20,7 +20,7 @@ extends Resource
 ## キャラの .tres に書いた startup / active / recovery / hitbox_offset / hitbox_size は使わず、この値で上書きする。
 ## (全体フレーム = 発生 + 持続 + 硬直)
 ## ダメージやのけぞり・ダウンなど、当てた後の状況はキャラごとに .tres で変える。
-const BREAK_STARTUP := 12
+const BREAK_STARTUP := 5
 const BREAK_ACTIVE := 2
 const BREAK_RECOVERY := 25
 ## 攻撃判定の中心(前向きのとき。足元が原点)と大きさ
