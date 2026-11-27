@@ -88,7 +88,7 @@ func _ready() -> void:
 		f.projectile_fired.connect(_on_projectile_fired)
 		f.knocked_down.connect(_on_knocked_down)
 	hud.main = self
-	set_p2_cpu(true)
+	set_p2_cpu(false)
 	_start_round()
 
 
