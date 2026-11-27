@@ -143,7 +143,10 @@ func tick(delta: float) -> void:
 		State.HITSTUN, State.BLOCKSTUN:
 			stun_frames -= 1
 			if stun_frames <= 0 and is_on_ground() and not knockdown_pending:
+				# 硬直が終わったフレームから動ける(起き上がりと同じ)
 				_to_neutral()
+				actionable = true
+				_update_ground()
 		State.PREJUMP:
 			if state_frame >= PREJUMP_FRAMES:
 				velocity = Vector2(_input_dir() * character.jump_forward_speed, character.jump_velocity)
