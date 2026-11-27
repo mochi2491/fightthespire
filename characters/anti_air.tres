@@ -444,7 +444,7 @@ display_name = "対空キャラ(仮)"
 max_health = 1000
 walk_speed = 300.0
 back_walk_speed = 230.0
-jump_velocity = -950.0
+jump_velocity = -1425.0
 jump_forward_speed = 300.0
 moves = {
 "air_heavy": SubResource("Resource_4ea3g"),

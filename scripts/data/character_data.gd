@@ -10,7 +10,7 @@ extends Resource
 @export var walk_speed := 300.0
 @export var back_walk_speed := 230.0
 ## ジャンプの初速(上向きなので負)
-@export var jump_velocity := -950.0
+@export var jump_velocity := -1425.0
 @export var jump_forward_speed := 300.0
 
 ## 技名 -> MoveData。技名の一覧は MoveData の説明を参照。

@@ -17,6 +17,10 @@ enum State {IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO, DOWN, WAKE
 
 # --- 全キャラ共通の値 ---
 const GRAVITY := 2600.0
+## 自分でジャンプしている間の重力。鋭く飛ばすため普通の重力より強い。
+## (ダウンや空中で食らって浮いたときは GRAVITY のまま)
+## 滞空時間は 2 × ジャンプの初速 ÷ 重力 なので、初速も同じ倍率で上げてある。
+const JUMP_GRAVITY := 3900.0
 ## ジャンプの移行フレーム(踏み込み)。この間は地上扱いで、ガードも攻撃もできない。
 ## 投げ無敵(崩しが当たらない)だが、打撃は食らう。
 ## ジャンプの方向は踏み切る瞬間のレバー入力で決まる。
@@ -136,6 +140,8 @@ var _guard_regen_wait := 0
 var corner_push := false
 ## 相手が画面端にいたために下がる速さ。どの状態でも動き、FRICTION で減っていく
 var _pushback := 0.0
+## 自分でジャンプしている間(着地するか食らうまで)は JUMP_GRAVITY を使う
+var _jumping := false
 
 ## ボタン名 -> 先行入力の残りフレーム
 var _buffer := {}
@@ -181,6 +187,7 @@ func reset(start_position: Vector2, start_facing: int) -> void:
 	_guard_regen_wait = 0
 	corner_push = false
 	_pushback = 0.0
+	_jumping = false
 	_cancel_flash = 0
 	input_enabled = false
 	_set_state(State.IDLE)
@@ -239,6 +246,7 @@ func tick(delta: float) -> void:
 		State.PREJUMP:
 			if state_frame >= PREJUMP_FRAMES:
 				velocity = Vector2(_input_dir() * character.jump_forward_speed, character.jump_velocity)
+				_jumping = true
 				_set_state(State.JUMP)
 		State.DOWN:
 			if state_frame >= DOWN_FRAMES:
@@ -466,7 +474,7 @@ func _to_neutral() -> void:
 func _apply_physics(delta: float) -> void:
 	var was_airborne := not is_on_ground()
 	if was_airborne or velocity.y < 0.0:
-		velocity.y += GRAVITY * delta
+		velocity.y += (JUMP_GRAVITY if _jumping else GRAVITY) * delta
 	position += velocity * delta
 	if position.y >= ground_y:
 		position.y = ground_y
@@ -488,6 +496,7 @@ func _apply_physics(delta: float) -> void:
 
 
 func _on_land() -> void:
+	_jumping = false
 	match state:
 		State.JUMP, State.ATTACK:
 			# 空中攻撃は着地でキャンセル
@@ -715,6 +724,7 @@ func take_hit(move: MoveData, from_dir: int) -> bool:
 		velocity.x = from_dir * move.knockback * 0.7
 		queue_redraw()
 		return true
+	_jumping = false
 	# ガードブレイクした攻撃はダメージ無し(のけぞりだけ)
 	if not crushed:
 		health = maxi(health - move.damage, 0)
