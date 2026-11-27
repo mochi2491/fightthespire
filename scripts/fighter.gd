@@ -13,7 +13,7 @@ signal knocked_down(fighter: Fighter)
 ## ガードブレイクされた瞬間に発行
 signal guard_crushed(fighter: Fighter)
 
-enum State { IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO, DOWN, WAKEUP, PREJUMP, GRABBED, TECH, DASH, BACKSTEP }
+enum State {IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO, DOWN, WAKEUP, PREJUMP, GRABBED, TECH, DASH, BACKSTEP}
 
 # --- 全キャラ共通の値 ---
 const GRAVITY := 2600.0
@@ -75,7 +75,7 @@ const GUARD_REGEN_DELAY := 60
 const GUARD_REGEN_PER_FRAME := 5
 ## ガードブレイクされたときののけぞり
 const GUARD_CRUSH_STUN := 60
-const TECH_PUSH := 420.0
+const TECH_PUSH := 840.0
 
 ## F1キーで当たり判定を表示する
 static var show_hitboxes := false
