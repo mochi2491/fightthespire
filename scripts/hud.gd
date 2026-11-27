@@ -81,9 +81,9 @@ func _draw() -> void:
 
 	# 操作説明
 	var hint := Color(1, 1, 1, 0.6)
-	draw_string(font, Vector2(20, 684), "P1: A/D move  W jump  S crouch  F light  G medium  H heavy  F+G throw  T special  R/Y system", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
-	draw_string(font, Vector2(660, 684), "P2: J/L move  I jump  K crouch  ; light  : medium  ] heavy  ;+: throw  @ special  P/[ system", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
-	draw_string(font, Vector2(20, 708), "Fwd x2: dash  Back x2: backstep  Light x3: chain   Special + fwd: anti-air / + back: thrust   F1: hitboxes   F2: P2 CPU   F3: training   Esc: quit", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
+	draw_string(font, Vector2(16, 684), "P1: A/D move  W jump  S crouch  F light  G medium  H heavy  F+G throw  T special  R/Y system", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, hint)
+	draw_string(font, Vector2(648, 684), "P2: J/L move  I jump  K crouch  ; light  : medium  ] heavy  ;+: throw  @ special  P/[ system", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, hint)
+	draw_string(font, Vector2(20, 708), "Fwd x2: dash  Back x2: backstep  Light x3: chain   Special + fwd: anti-air / + back: thrust   F1: hitboxes   F2: P2 CPU   F3: training   Esc: quit", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, hint)
 
 
 func _draw_training(font: Font) -> void:
@@ -115,7 +115,7 @@ func _draw_bar(rect: Rect2, ratio: float, anchor_right: bool) -> void:
 
 
 ## ガード耐久値を区切りごとに描く。区切り 0 が中央側で、外側から減る。
-## 失った区切りは暗く表示する。inner_x は中央側の端の x 座標。
+## 失った区切りは赤く表示する。inner_x は中央側の端の x 座標。
 func _draw_guard_bar(f: Fighter, inner_x: float, left_side: bool) -> void:
 	var n := Fighter.GUARD_SEGMENTS
 	var seg_w := (GUARD_BAR_WIDTH - GUARD_BAR_GAP * (n - 1)) / n
@@ -126,8 +126,10 @@ func _draw_guard_bar(f: Fighter, inner_x: float, left_side: bool) -> void:
 		var rect := Rect2(x, y, seg_w, GUARD_BAR_HEIGHT)
 		draw_rect(rect.grow(2), Color(0, 0, 0, 0.7))
 		if i >= f.guard_segments:
-			# 失った区切り
-			draw_rect(rect, Color(0.25, 0.25, 0.25))
+			# ガードブレイクで失った区切りは赤く塗り、斜線を引く
+			draw_rect(rect, Color(0.75, 0.12, 0.12))
+			draw_line(rect.position, rect.end, Color(1.0, 0.6, 0.6), 1.5)
+			draw_line(Vector2(rect.position.x, rect.end.y), Vector2(rect.end.x, rect.position.y), Color(1.0, 0.6, 0.6), 1.5)
 			continue
 		draw_rect(rect, Color(0.15, 0.2, 0.35))
 		var ratio := clampf(float(f.guard_value - i * Fighter.GUARD_SEGMENT_SIZE) / Fighter.GUARD_SEGMENT_SIZE, 0.0, 1.0)
