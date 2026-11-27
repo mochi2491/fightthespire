@@ -118,6 +118,8 @@ var _throw_data: MoveData = null
 var _throw_frames := 0
 ## 当身で打撃を取ったときの暗転の残りフレーム(暗転中は弾とタイマーが止まる)
 var parry_freeze := 0
+## このフレームの当たり判定の前に、硬直中だったか(相打ちで先に当たった側の状態が変わる前に取っておく)
+var _in_recovery := {}
 var frame_advantage := 0
 
 
@@ -287,6 +289,7 @@ func _end_round(time_up: bool) -> void:
 ## 両者の攻撃判定を先に調べてから適用する(相打ちに対応)。
 ## 相打ちでは技の強さ(MoveData.strength)が強い方だけが当たる。同じ強さなら両方当たる。
 func _check_hits() -> void:
+	_in_recovery = {p1: p1.is_in_recovery(), p2: p2.is_in_recovery()}
 	_update_throw()
 	var hit_p2 := _hits(p1, p2)
 	var hit_p1 := _hits(p2, p1)
@@ -428,7 +431,9 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 	_fa_blocked = blocked
 	if not blocked:
 		_register_hit(attacker, was_stunned, hp_before - defender.health)
-		if was_airborne and data.air_hit_label != "":
+		if _in_recovery.get(defender, false):
+			_show_punish(defender)
+		elif was_airborne and data.air_hit_label != "":
 			_show_feedback(data.air_hit_label, defender, Color(1.0, 0.85, 0.3))
 	var stop: int = data.blockstop if blocked else data.hitstop
 	attacker.apply_stop(stop)
@@ -443,6 +448,11 @@ func _gain_meter(attacker: Fighter, defender: Fighter, data: MoveData, blocked: 
 	else:
 		attacker.add_meter(damage * Fighter.METER_HIT_RATIO)
 		defender.add_meter(damage * Fighter.METER_DAMAGE_TAKEN_RATIO)
+
+
+## 相手の硬直中に攻撃を当てた(反撃した)ことを表示する
+func _show_punish(defender: Fighter) -> void:
+	_show_feedback("PUNISH", defender, Color(1.0, 0.5, 0.2))
 
 
 ## ヒットを記録する。相手がのけぞり中に当てたらコンボ継続、そうでなければ1ヒット目から。
@@ -494,6 +504,7 @@ func _check_projectile_hits() -> void:
 			continue
 		if a.get_hitbox().intersects(target.get_hurtbox()) and target.can_be_hit_by(a.move):
 			var was_stunned := target.state == Fighter.State.HITSTUN
+			var punish := target.is_in_recovery()
 			var hp_before := target.health
 			_start_frame_count(a.shooter, target, a.move)
 			var blocked := target.take_hit(a.move, a.direction)
@@ -502,6 +513,8 @@ func _check_projectile_hits() -> void:
 			_fa_blocked = blocked
 			if not blocked:
 				_register_hit(a.shooter, was_stunned, hp_before - target.health)
+				if punish:
+					_show_punish(target)
 			# 撃った側は止めず、食らった側だけ止める
 			var stop: int = a.move.blockstop if blocked else a.move.hitstop
 			target.apply_stop(stop, BLOCK_SHAKE if blocked else HIT_SHAKE)

@@ -419,6 +419,18 @@ func _start_parry() -> void:
 	_set_state(State.PARRY)
 
 
+## 硬直中か: 技の攻撃判定が終わったあと(当たった・ガードされた・取られたあとも含む)か、当身の空振り。
+## ここに攻撃を当てると「PUNISH」(硬直に反撃した)と表示する
+func is_in_recovery() -> bool:
+	match state:
+		State.ATTACK:
+			var m := current_move()
+			return m != null and (attack_has_hit or state_frame > m.last_active_frame())
+		State.PARRY:
+			return not is_parrying()
+	return false
+
+
 ## 当身で攻撃を取れる状態か(押したフレームから PARRY_ACTIVE の間)
 func is_parrying() -> bool:
 	return state == State.PARRY and state_frame < PARRY_ACTIVE
