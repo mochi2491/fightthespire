@@ -29,6 +29,9 @@ extends Resource
 @export var blockstop := 4
 ## mid: 立ち・しゃがみどちらでもガード可 / low: しゃがみガードのみ / high: 立ちガードのみ / unblockable: ガード不能
 @export_enum("mid", "low", "high", "unblockable") var guard := "mid"
+## 技の強さ。攻撃判定どうしが同じフレームに相手に当たった(相打ち)とき、強い方だけが当たる。
+## 必殺技 > 強 > 中 > 弱。同じ強さなら両方当たる。
+@export_enum("Light", "Medium", "Heavy", "Special") var strength: int = 0
 ## 当たると相手を浮かせてダウンさせる(空中の相手に当てた攻撃は常にダウン)
 @export var knockdown := false
 ## 当たった(ガードされた)後に必殺技でキャンセルできる

@@ -259,13 +259,19 @@ func _end_round(time_up: bool) -> void:
 	_set_phase(Phase.ROUND_END)
 
 
-## 両者の攻撃判定を先に調べてから適用する(相打ちに対応)
+## 両者の攻撃判定を先に調べてから適用する(相打ちに対応)。
+## 相打ちでは技の強さ(MoveData.strength)が強い方だけが当たる。同じ強さなら両方当たる。
 func _check_hits() -> void:
 	var hit_p2 := _hits(p1, p2)
 	var hit_p1 := _hits(p2, p1)
 	# 相打ちでは先に適用した側の攻撃データが消えるので、両方先に取っておく
 	var data_p1: MoveData = p1.get_attack_data() if hit_p2 else null
 	var data_p2: MoveData = p2.get_attack_data() if hit_p1 else null
+	if hit_p2 and hit_p1:
+		if data_p1.strength > data_p2.strength:
+			hit_p1 = false
+		elif data_p2.strength > data_p1.strength:
+			hit_p2 = false
 	if hit_p2:
 		_apply_hit(p1, p2, data_p1)
 	if hit_p1:
