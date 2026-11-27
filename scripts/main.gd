@@ -100,10 +100,17 @@ var _fa_attacker_free := -1
 var _fa_defender_free := -1
 var _fa_move := ""
 var _fa_blocked := false
+var _fa_tech := false
 ## 当たったフレーム自身は数えない(そのフレームの「動けた」は当たる前のもの)
 var _fa_skip := false
 ## 表示用の結果(例: "P1 stand_light  GUARD  -3F")。advantage は正なら攻撃側有利。
 var frame_result := ""
+
+# 投げ抜けの猶予中の崩し(_throw_attacker が null なら無し)
+var _throw_attacker: Fighter = null
+var _throw_defender: Fighter = null
+var _throw_data: MoveData = null
+var _throw_frames := 0
 var frame_advantage := 0
 
 
@@ -228,6 +235,7 @@ func set_p2_cpu(enabled: bool) -> void:
 
 func _start_round() -> void:
 	_clear_projectiles()
+	_clear_throw()
 	combo_hits = [0, 0]
 	combo_damage = [0, 0]
 	combo_timer = [0, 0]
@@ -262,6 +270,7 @@ func _end_round(time_up: bool) -> void:
 ## 両者の攻撃判定を先に調べてから適用する(相打ちに対応)。
 ## 相打ちでは技の強さ(MoveData.strength)が強い方だけが当たる。同じ強さなら両方当たる。
 func _check_hits() -> void:
+	_update_throw()
 	var hit_p2 := _hits(p1, p2)
 	var hit_p1 := _hits(p2, p1)
 	# 相打ちでは先に適用した側の攻撃データが消えるので、両方先に取っておく
@@ -272,13 +281,87 @@ func _check_hits() -> void:
 			hit_p1 = false
 		elif data_p2.strength > data_p1.strength:
 			hit_p2 = false
-	if hit_p2:
+	if hit_p2 and hit_p1 and _is_throw(data_p1) and _is_throw(data_p2):
+		# 崩し同士が同時に当たったら、両方とも投げ抜け
+		p1.on_attack_contact()
+		p2.on_attack_contact()
+		_tech(p1, p2, data_p1)
+	elif hit_p2 and hit_p1:
+		# 打撃との相打ちでは崩しも投げ抜けの猶予なしでそのまま当たる
 		_apply_hit(p1, p2, data_p1)
-	if hit_p1:
 		_apply_hit(p2, p1, data_p2)
+	elif hit_p2:
+		_connect(p1, p2, data_p1)
+	elif hit_p1:
+		_connect(p2, p1, data_p2)
 	_check_projectile_hits()
 	if not training and (p1.health == 0 or p2.health == 0):
 		_end_round(false)
+
+
+func _connect(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
+	if _is_throw(data):
+		_start_throw(attacker, defender, data)
+	else:
+		_apply_hit(attacker, defender, data)
+
+
+## 崩し(ガード不能)は投げ扱いで、投げ抜けできる
+func _is_throw(data: MoveData) -> bool:
+	return data.guard == "unblockable"
+
+
+## 崩しが当たった: 相手を掴み、投げ抜けの猶予(このフレームを含めて THROW_TECH_FRAMES)を始める。
+## 猶予中は攻撃側を止めておき、抜けられなければ猶予の最後のフレームに当たる。
+func _start_throw(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
+	attacker.on_attack_contact()
+	if defender.break_press_age == 0:
+		_tech(attacker, defender, data)
+		return
+	defender.grabbed()
+	attacker.apply_stop(Fighter.THROW_TECH_FRAMES - 1)
+	_throw_attacker = attacker
+	_throw_defender = defender
+	_throw_data = data
+	_throw_frames = 1
+
+
+func _update_throw() -> void:
+	if _throw_attacker == null:
+		return
+	var a := _throw_attacker
+	var d := _throw_defender
+	# 猶予中に飛び道具が当たるなどして掴みが崩れたら、投げは無しになる
+	if d.state != Fighter.State.GRABBED or a.state != Fighter.State.ATTACK:
+		_clear_throw()
+		return
+	var data := _throw_data
+	if d.break_press_age == 0:
+		_clear_throw()
+		_tech(a, d, data)
+		return
+	_throw_frames += 1
+	if _throw_frames >= Fighter.THROW_TECH_FRAMES:
+		_clear_throw()
+		_apply_hit(a, d, data)
+
+
+func _clear_throw() -> void:
+	_throw_attacker = null
+	_throw_defender = null
+	_throw_data = null
+	_throw_frames = 0
+
+
+## 投げ抜け: 両者が離れて、同じだけ動けなくなる
+func _tech(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
+	_start_frame_count(attacker, defender, data)
+	_fa_tech = true
+	var dir := 1 if defender.position.x >= attacker.position.x else -1
+	attacker.throw_tech(-dir)
+	defender.throw_tech(dir)
+	_show_feedback("TECH", defender, Color(0.85, 0.6, 1.0))
+	shake_screen(SCREEN_SHAKE_BLOCK, 8)
 
 
 func _hits(attacker: Fighter, defender: Fighter) -> bool:
@@ -501,6 +584,7 @@ func set_training(enabled: bool) -> void:
 ## 位置と体力を戻す。1P が左右を押していれば、ダミーをその方向の画面端に置く。
 func reset_training_positions() -> void:
 	_clear_projectiles()
+	_clear_throw()
 	combo_hits = [0, 0]
 	combo_damage = [0, 0]
 	combo_timer = [0, 0]
@@ -570,7 +654,7 @@ func _update_training() -> void:
 		frame_advantage = _fa_defender_free - _fa_attacker_free
 		frame_result = "P%d %s  %s  %+dF" % [
 			1 if _fa_attacker == p1 else 2, _fa_move,
-			"GUARD" if _fa_blocked else "HIT", frame_advantage]
+			"TECH" if _fa_tech else ("GUARD" if _fa_blocked else "HIT"), frame_advantage]
 
 
 ## 攻撃が当たった(ガードされた)瞬間から有利フレームを数え始める。
@@ -583,6 +667,7 @@ func _start_frame_count(attacker: Fighter, defender: Fighter, data: MoveData) ->
 	_fa_defender = defender
 	_fa_frame = 0
 	_fa_skip = true
+	_fa_tech = false
 	_fa_move = _move_name(attacker, data)
 	# 飛び道具が当たる前に撃った側がもう動けていれば、0フレーム目から動ける扱い
 	var free_now := attacker.state in [Fighter.State.IDLE, Fighter.State.WALK, Fighter.State.CROUCH] and attacker.hitstop == 0

@@ -11,7 +11,7 @@ signal projectile_fired(shooter: Fighter, spawn_position: Vector2, direction: in
 ## ダウン(またはKO)で地面に倒れた瞬間に発行
 signal knocked_down(fighter: Fighter)
 
-enum State { IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO, DOWN, WAKEUP, PREJUMP }
+enum State { IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO, DOWN, WAKEUP, PREJUMP, GRABBED, TECH }
 
 # --- 全キャラ共通の値 ---
 const GRAVITY := 2600.0
@@ -39,6 +39,12 @@ const CANCEL_WINDOW := 14
 const INPUT_BUFFER := 5
 ## 先行入力を受け付けるボタン
 const BUFFERED_BUTTONS := ["light", "medium", "heavy", "special", "break"]
+## 投げ抜け: 崩しが当たったフレームを含めて THROW_TECH_FRAMES の間に崩しボタンを押すと抜けられる。
+## 当たる前に押した分(先行入力)は数えない。
+const THROW_TECH_FRAMES := 3
+## 投げ抜けしたあと、両者が離れて動けないフレーム数と、離れる速さ
+const TECH_RECOVERY := 16
+const TECH_PUSH := 420.0
 
 ## F1キーで当たり判定を表示する
 static var show_hitboxes := false
@@ -78,6 +84,8 @@ var cancel_window := 0
 var no_ko := false
 ## このフレームに地上で自由に動けたか(有利フレームの計測に使う)
 var actionable := false
+## 崩しボタンを押してから何フレームたったか(0 ならこのフレームに押した)。投げ抜けの判定に使う。
+var break_press_age := 99
 
 ## ボタン名 -> 先行入力の残りフレーム
 var _buffer := {}
@@ -112,6 +120,7 @@ func reset(start_position: Vector2, start_facing: int) -> void:
 	cancel_window = 0
 	knockdown_pending = false
 	_buffer.clear()
+	break_press_age = 99
 	_cancel_flash = 0
 	input_enabled = false
 	_set_state(State.IDLE)
@@ -125,6 +134,7 @@ func tick(delta: float) -> void:
 		if _just_pressed(button):
 			# 押したフレームを含めて INPUT_BUFFER 先のフレームまで有効(このフレームの終わりに1減る)
 			_buffer[button] = INPUT_BUFFER + 1
+	break_press_age = 0 if _just_pressed("break") else mini(break_press_age + 1, 99)
 	if hitstop > 0:
 		hitstop -= 1
 		if hitstop == 0:
@@ -140,13 +150,16 @@ func tick(delta: float) -> void:
 			_update_air()
 		State.ATTACK:
 			_update_attack()
-		State.HITSTUN, State.BLOCKSTUN:
+		State.HITSTUN, State.BLOCKSTUN, State.TECH:
 			stun_frames -= 1
 			if stun_frames <= 0 and is_on_ground() and not knockdown_pending:
 				# 硬直が終わったフレームから動ける(起き上がりと同じ)
 				_to_neutral()
 				actionable = true
 				_update_ground()
+		State.GRABBED:
+			# 崩しで掴まれている。投げ抜けするか投げられるかは main.gd が決める
+			pass
 		State.PREJUMP:
 			if state_frame >= PREJUMP_FRAMES:
 				velocity = Vector2(_input_dir() * character.jump_forward_speed, character.jump_velocity)
@@ -307,7 +320,7 @@ func _apply_physics(delta: float) -> void:
 		if was_airborne:
 			_on_land()
 	var advancing := state == State.ATTACK and current_move() != null and current_move().advance_speed != 0.0
-	if is_on_ground() and not advancing and state in [State.ATTACK, State.HITSTUN, State.BLOCKSTUN, State.KO, State.DOWN]:
+	if is_on_ground() and not advancing and state in [State.ATTACK, State.HITSTUN, State.BLOCKSTUN, State.KO, State.DOWN, State.GRABBED, State.TECH]:
 		velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
 	position.x = clampf(position.x, stage_left, stage_right)
 
@@ -455,7 +468,7 @@ func _local_hurtbox() -> Rect2:
 
 
 ## この攻撃を受けうる状態か。
-## 崩し(ground_only)は空中・踏み込み中・のけぞり中・ガード硬直中の相手には当たらない。
+## 崩し(ground_only)は空中・踏み込み中・のけぞり中・ガード硬直中・投げ抜け中の相手には当たらない。
 ## from_air は攻撃した側が空中にいるか(空中攻撃への無敵の判定に使う)。
 func can_be_hit_by(move: MoveData, from_air := false) -> bool:
 	# KO・ダウン中・起き上がり中は無敵
@@ -464,7 +477,7 @@ func can_be_hit_by(move: MoveData, from_air := false) -> bool:
 	if from_air and is_air_invulnerable():
 		return false
 	if move.ground_only:
-		if not is_on_ground() or state in [State.PREJUMP, State.HITSTUN, State.BLOCKSTUN]:
+		if not is_on_ground() or state in [State.PREJUMP, State.HITSTUN, State.BLOCKSTUN, State.GRABBED, State.TECH]:
 			return false
 	return true
 
@@ -482,6 +495,30 @@ func apply_stop(frames: int, shake := 0.0) -> void:
 func on_attack_contact() -> void:
 	attack_has_hit = true
 	cancel_window = CANCEL_WINDOW
+
+
+## 崩しで掴まれた(投げ抜けの猶予中)。main.gd から呼ばれる
+func grabbed() -> void:
+	current_attack = ""
+	cancel_window = 0
+	crouched = false
+	velocity = Vector2.ZERO
+	_set_state(State.GRABBED)
+	queue_redraw()
+
+
+## 投げ抜けした(崩し同士の相打ちも含む)。push_dir の向きに離れ、少しの間動けない。
+func throw_tech(push_dir: int) -> void:
+	current_attack = ""
+	cancel_window = 0
+	crouched = false
+	hitstop = 0
+	_shake = 0.0
+	_buffer.erase("break")
+	_set_state(State.TECH)
+	stun_frames = TECH_RECOVERY
+	velocity = Vector2(push_dir * TECH_PUSH, 0.0)
+	queue_redraw()
 
 
 ## 攻撃を受ける。ガードしたら true を返す。
@@ -538,6 +575,10 @@ func _draw() -> void:
 			col = body_color.lightened(0.35)
 		State.KO:
 			col = body_color.darkened(0.45)
+		State.GRABBED:
+			col = body_color.lerp(Color(0.75, 0.3, 1.0), 0.5)
+		State.TECH:
+			col = body_color.lightened(0.5)
 
 	# 影
 	var ground_local := ground_y - position.y
