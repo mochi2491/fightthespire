@@ -37,6 +37,8 @@ var _reacted_attack := -1
 var _reacted_jump := false
 var _reacted_projectiles := {}
 var _cancel_tried := -1
+## 必殺技キャンセルで入れるレバー(キャンセルはヒットストップ明けなので、それまで押し続ける)
+var _cancel_dir := 0
 
 
 func _init(fighter: Fighter) -> void:
@@ -75,7 +77,7 @@ func update(projectiles: Array) -> void:
 
 	# 自分が攻撃中: 当たったのを確認したら必殺技キャンセル
 	if me.state == Fighter.State.ATTACK:
-		dir = 0
+		dir = _cancel_dir if _cancel_tried == me.attack_serial else 0
 		_try_cancel(opp)
 		return
 
@@ -117,12 +119,17 @@ func _try_cancel(opp: Fighter) -> void:
 	if not me.attack_has_hit or me.cancel_window <= 0 or _cancel_tried == me.attack_serial:
 		return
 	_cancel_tried = me.attack_serial
+	_cancel_dir = 0
 	var chance := 0.0
 	if opp.state == Fighter.State.HITSTUN:
 		chance = COMBO_CHANCE
 	elif opp.state == Fighter.State.BLOCKSTUN:
 		chance = 0.3
 	if _rng.randf() < chance:
+		# 半分は前+必殺技(キャラ①なら対空技)、残りはボタンだけの必殺技にキャンセル
+		_cancel_dir = me.facing if _rng.randf() < 0.5 else 0
+		dir = _cancel_dir
+		down = false
 		_press("special")
 
 
@@ -187,7 +194,8 @@ func _react_to_jump(seen: Dictionary, opp: Fighter, dist: float) -> bool:
 		down = false
 		if _plan == "anti_air_special":
 			if opp.velocity.y > 0.0 and height < 230.0 and dist < 115.0:
-				down = true
+				# 対空必殺技は 前+必殺技
+				dir = me.facing
 				_press("special")
 				_plan = ""
 		elif opp.velocity.y > 0.0 and height < 210.0 and dist < 150.0:
@@ -199,7 +207,7 @@ func _react_to_jump(seen: Dictionary, opp: Fighter, dist: float) -> bool:
 	_reacted_jump = true
 	if _rng.randf() < ANTI_AIR_CHANCE:
 		# 対空必殺技を持っていれば、半分はそちらで落とす
-		var has_special := me.character.has_move("special_down")
+		var has_special := me.character.has_move("special_forward")
 		_plan = "anti_air_special" if has_special and _rng.randf() < 0.5 else "anti_air"
 		return true
 	_start_guard(false, 40)
