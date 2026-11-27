@@ -10,6 +10,8 @@ signal health_changed(current: int, max_value: int)
 signal projectile_fired(shooter: Fighter, spawn_position: Vector2, direction: int, move: MoveData)
 ## ダウン(またはKO)で地面に倒れた瞬間に発行
 signal knocked_down(fighter: Fighter)
+## ガードブレイクされた瞬間に発行
+signal guard_crushed(fighter: Fighter)
 
 enum State { IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO, DOWN, WAKEUP, PREJUMP, GRABBED, TECH }
 
@@ -38,12 +40,21 @@ const CANCEL_WINDOW := 14
 ## 方向(しゃがみ技か、どの必殺技か)は、押したときではなく技が出るときのレバーで決まる。
 const INPUT_BUFFER := 5
 ## 先行入力を受け付けるボタン
-const BUFFERED_BUTTONS := ["light", "medium", "heavy", "special", "break"]
+const BUFFERED_BUTTONS := ["light", "medium", "heavy", "special", "throw"]
 ## 投げ抜け: 崩しが当たったフレームを含めて THROW_TECH_FRAMES の間に崩しボタンを押すと抜けられる。
 ## 当たる前に押した分(先行入力)は数えない。
 const THROW_TECH_FRAMES := 3
 ## 投げ抜けしたあと、両者が離れて動けないフレーム数と、離れる速さ
 const TECH_RECOVERY := 16
+## ガード耐久値。GUARD_SEGMENTS 個に分かれていて、ガードブレイクされると全回復するが、
+## 1つ失って最大値が減る(最後の1つは残る)。ラウンドごとに全部戻る。
+const GUARD_SEGMENTS := 4
+const GUARD_SEGMENT_SIZE := 250
+## 最後にガードしてから回復が始まるまでのフレーム数と、1フレームの回復量
+const GUARD_REGEN_DELAY := 60
+const GUARD_REGEN_PER_FRAME := 5
+## ガードブレイクされたときののけぞり
+const GUARD_CRUSH_STUN := 60
 const TECH_PUSH := 420.0
 
 ## F1キーで当たり判定を表示する
@@ -85,7 +96,12 @@ var no_ko := false
 ## このフレームに地上で自由に動けたか(有利フレームの計測に使う)
 var actionable := false
 ## 崩しボタンを押してから何フレームたったか(0 ならこのフレームに押した)。投げ抜けの判定に使う。
-var break_press_age := 99
+var throw_press_age := 99
+## 残っているガード耐久値の区切りの数と、今の耐久値
+var guard_segments := GUARD_SEGMENTS
+var guard_value := GUARD_SEGMENTS * GUARD_SEGMENT_SIZE
+## 0 になるまでガード耐久値は回復しない
+var _guard_regen_wait := 0
 
 ## ボタン名 -> 先行入力の残りフレーム
 var _buffer := {}
@@ -120,7 +136,10 @@ func reset(start_position: Vector2, start_facing: int) -> void:
 	cancel_window = 0
 	knockdown_pending = false
 	_buffer.clear()
-	break_press_age = 99
+	throw_press_age = 99
+	guard_segments = GUARD_SEGMENTS
+	guard_value = guard_max()
+	_guard_regen_wait = 0
 	_cancel_flash = 0
 	input_enabled = false
 	_set_state(State.IDLE)
@@ -134,7 +153,7 @@ func tick(delta: float) -> void:
 		if _just_pressed(button):
 			# 押したフレームを含めて INPUT_BUFFER 先のフレームまで有効(このフレームの終わりに1減る)
 			_buffer[button] = INPUT_BUFFER + 1
-	break_press_age = 0 if _just_pressed("break") else mini(break_press_age + 1, 99)
+	throw_press_age = 0 if _just_pressed("throw") else mini(throw_press_age + 1, 99)
 	if hitstop > 0:
 		hitstop -= 1
 		if hitstop == 0:
@@ -142,6 +161,7 @@ func tick(delta: float) -> void:
 		queue_redraw()
 		return
 	state_frame += 1
+	_regen_guard()
 	match state:
 		State.IDLE, State.WALK, State.CROUCH:
 			actionable = true
@@ -197,9 +217,9 @@ func _update_ground() -> void:
 			_consume("special")
 			_start_attack(special)
 			return
-	if _buffered("break") and character.has_move("guard_break"):
-		_consume("break")
-		_start_attack("guard_break")
+	if _buffered("throw") and character.has_move("throw"):
+		_consume("throw")
+		_start_attack("throw")
 		return
 	if _buffered("light"):
 		_consume("light")
@@ -497,6 +517,18 @@ func on_attack_contact() -> void:
 	cancel_window = CANCEL_WINDOW
 
 
+## 今のガード耐久値の最大値(残っている区切りの分)
+func guard_max() -> int:
+	return guard_segments * GUARD_SEGMENT_SIZE
+
+
+func _regen_guard() -> void:
+	if _guard_regen_wait > 0:
+		_guard_regen_wait -= 1
+	elif state != State.BLOCKSTUN:
+		guard_value = mini(guard_value + GUARD_REGEN_PER_FRAME, guard_max())
+
+
 ## 崩しで掴まれた(投げ抜けの猶予中)。main.gd から呼ばれる
 func grabbed() -> void:
 	current_attack = ""
@@ -514,7 +546,7 @@ func throw_tech(push_dir: int) -> void:
 	crouched = false
 	hitstop = 0
 	_shake = 0.0
-	_buffer.erase("break")
+	_buffer.erase("throw")
 	_set_state(State.TECH)
 	stun_frames = TECH_RECOVERY
 	velocity = Vector2(push_dir * TECH_PUSH, 0.0)
@@ -525,7 +557,16 @@ func throw_tech(push_dir: int) -> void:
 func take_hit(move: MoveData, from_dir: int) -> bool:
 	if state == State.KO:
 		return false
+	var crushed := false
 	if is_blocking(move.guard):
+		guard_value -= move.get_guard_damage()
+		_guard_regen_wait = GUARD_REGEN_DELAY
+		if guard_value <= 0:
+			# ガードブレイク: ガードできずに長くのけぞる。耐久値は全回復するが区切りを1つ失う
+			crushed = true
+			guard_segments = maxi(guard_segments - 1, 1)
+			guard_value = guard_max()
+	if is_blocking(move.guard) and not crushed:
 		crouched = _input_down()
 		_set_state(State.BLOCKSTUN)
 		stun_frames = move.blockstun
@@ -540,6 +581,11 @@ func take_hit(move: MoveData, from_dir: int) -> bool:
 		crouched = false
 		_set_state(State.KO)
 		velocity = Vector2(from_dir * 450.0, -650.0)
+	elif crushed:
+		crouched = false
+		_set_state(State.HITSTUN)
+		stun_frames = GUARD_CRUSH_STUN
+		velocity.x = from_dir * move.knockback * 0.7
 	else:
 		_set_state(State.HITSTUN)
 		stun_frames = move.hitstun
@@ -552,6 +598,8 @@ func take_hit(move: MoveData, from_dir: int) -> bool:
 			knockdown_pending = true
 			crouched = false
 			velocity.y = KNOCKDOWN_LAUNCH
+	if crushed:
+		guard_crushed.emit(self)
 	queue_redraw()
 	return false
 
@@ -633,7 +681,7 @@ func _draw() -> void:
 		var arm := Rect2(Vector2(minf(0.0, facing * reach), hb.position.y), Vector2(reach, hb.size.y))
 		draw_rect(arm, col.darkened(0.25))
 		# 崩しは手を紫に光らせて見分けやすくする
-		if current_attack == "guard_break":
+		if current_attack == "throw":
 			var hand_x := facing * reach
 			var glow := 0.5 if state_frame <= m.startup else 1.0
 			draw_circle(Vector2(hand_x, m.hitbox_offset.y), 16.0, Color(0.75, 0.3, 1.0, 0.45 * glow))

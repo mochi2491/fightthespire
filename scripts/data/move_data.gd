@@ -5,11 +5,11 @@ extends Resource
 ##
 ## 技名(キー)の一覧:
 ##   stand_light / stand_medium / stand_heavy / crouch_light / crouch_medium / crouch_heavy
-##   air_light / air_medium / air_heavy / guard_break
+##   air_light / air_medium / air_heavy / throw
 ##   special(必殺技) / special_forward(前+必殺技) / special_down(下+必殺技) / special_back(後ろ+必殺技)
 
 @export_group("Frames")
-## guard_break の startup / active / recovery と hitbox_offset / hitbox_size は全キャラ共通(CharacterData.BREAK_*)で、ここの値は使わない。
+## throw の startup / active / recovery と hitbox_offset / hitbox_size は全キャラ共通(CharacterData.THROW_*)で、ここの値は使わない。
 ## 発生までのフレーム数
 @export var startup := 4
 ## 攻撃判定が出ているフレーム数
@@ -33,6 +33,8 @@ extends Resource
 ## 技の強さ。攻撃判定どうしが同じフレームに相手に当たった(相打ち)とき、強い方だけが当たる。
 ## 必殺技 > 強 > 中 > 弱。同じ強さなら両方当たる。
 @export_enum("Light", "Medium", "Heavy", "Special") var strength: int = 0
+## ガードされたときに相手のガード耐久値を削る量。-1 なら技の強さで決まる(弱50 / 中80 / 強120 / 必殺技150)
+@export var guard_damage := -1
 ## 当たると相手を浮かせてダウンさせる(空中の相手に当てた攻撃は常にダウン)
 @export var knockdown := false
 ## 当たった(ガードされた)後に必殺技でキャンセルできる
@@ -71,6 +73,13 @@ extends Resource
 
 func total_frames() -> int:
 	return startup + active + recovery
+
+
+## ガードされたときに削るガード耐久値
+func get_guard_damage() -> int:
+	if guard_damage >= 0:
+		return guard_damage
+	return [50, 80, 120, 150][strength]
 
 
 func is_air_invulnerable_at(frame: int) -> bool:

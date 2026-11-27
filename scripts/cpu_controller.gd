@@ -259,7 +259,7 @@ func _neutral(opp: Fighter, dist: float) -> void:
 		elif r < 0.52:
 			_attack("crouch_heavy")
 		elif r < 0.66 and dist < 90.0:
-			_attack("guard_break")
+			_attack("throw")
 		elif r < 0.85:
 			_set_plan("guard", 12, 25)
 			_guard_crouch = _rng.randf() < 0.6
@@ -305,8 +305,8 @@ func _attack(attack_name: String) -> void:
 			_press("medium")
 		"stand_heavy", "crouch_heavy":
 			_press("heavy")
-		"guard_break":
-			_press("break")
+		"throw":
+			_press("throw")
 		"special":
 			_press("special")
 	# 技のあと少し様子を見る

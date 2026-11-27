@@ -5,6 +5,10 @@ extends Node2D
 const BAR_WIDTH := 500.0
 const BAR_HEIGHT := 28.0
 const BAR_Y := 30.0
+## ガード耐久値のバー(体力バーの下、中央寄り)
+const GUARD_BAR_WIDTH := 280.0
+const GUARD_BAR_HEIGHT := 7.0
+const GUARD_BAR_GAP := 4.0
 
 var main: Node  # main.gd
 
@@ -19,6 +23,9 @@ func _draw() -> void:
 	# 体力バー(中央側に向かって減る)
 	_draw_bar(Rect2(40, BAR_Y, BAR_WIDTH, BAR_HEIGHT), float(p1.health) / p1.max_health, true)
 	_draw_bar(Rect2(740, BAR_Y, BAR_WIDTH, BAR_HEIGHT), float(p2.health) / p2.max_health, false)
+
+	_draw_guard_bar(p1, 480.0, true)
+	_draw_guard_bar(p2, 800.0, false)
 
 	draw_string(font, Vector2(40, BAR_Y + 54), "P1", HORIZONTAL_ALIGNMENT_LEFT, -1, 22)
 	var p2_label := "P2"
@@ -74,8 +81,8 @@ func _draw() -> void:
 
 	# 操作説明
 	var hint := Color(1, 1, 1, 0.6)
-	draw_string(font, Vector2(20, 684), "P1: A/D move  W jump  S crouch  F light  G medium  H heavy  R break  T special", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
-	draw_string(font, Vector2(660, 684), "P2: J/L move  I jump  K crouch  ; light  : medium  ] heavy  P break  @ special", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
+	draw_string(font, Vector2(20, 684), "P1: A/D move  W jump  S crouch  F light  G medium  H heavy  R throw  T special", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
+	draw_string(font, Vector2(660, 684), "P2: J/L move  I jump  K crouch  ; light  : medium  ] heavy  P throw  @ special", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
 	draw_string(font, Vector2(20, 708), "Special + fwd: anti-air / + back: thrust   Back = block   F1: hitboxes   F2: P2 CPU   F3: training   Esc: quit", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
 
 
@@ -105,6 +112,28 @@ func _draw_bar(rect: Rect2, ratio: float, anchor_right: bool) -> void:
 	var x := rect.position.x + (rect.size.x - w if anchor_right else 0.0)
 	var col := Color(0.95, 0.85, 0.2) if ratio > 0.3 else Color(1.0, 0.45, 0.15)
 	draw_rect(Rect2(x, rect.position.y, w, rect.size.y), col)
+
+
+## ガード耐久値を区切りごとに描く。区切り 0 が中央側で、外側から減る。
+## 失った区切りは暗く表示する。inner_x は中央側の端の x 座標。
+func _draw_guard_bar(f: Fighter, inner_x: float, left_side: bool) -> void:
+	var n := Fighter.GUARD_SEGMENTS
+	var seg_w := (GUARD_BAR_WIDTH - GUARD_BAR_GAP * (n - 1)) / n
+	var y := BAR_Y + BAR_HEIGHT + 6.0
+	for i in n:
+		var offset := i * (seg_w + GUARD_BAR_GAP)
+		var x := inner_x - offset - seg_w if left_side else inner_x + offset
+		var rect := Rect2(x, y, seg_w, GUARD_BAR_HEIGHT)
+		draw_rect(rect.grow(2), Color(0, 0, 0, 0.7))
+		if i >= f.guard_segments:
+			# 失った区切り
+			draw_rect(rect, Color(0.25, 0.25, 0.25))
+			continue
+		draw_rect(rect, Color(0.15, 0.2, 0.35))
+		var ratio := clampf(float(f.guard_value - i * Fighter.GUARD_SEGMENT_SIZE) / Fighter.GUARD_SEGMENT_SIZE, 0.0, 1.0)
+		var w := seg_w * ratio
+		var fx := x + (seg_w - w if left_side else 0.0)
+		draw_rect(Rect2(fx, y, w, GUARD_BAR_HEIGHT), Color(0.4, 0.75, 1.0))
 
 
 func _draw_outlined(font: Font, pos: Vector2, text: String, size: int) -> void:

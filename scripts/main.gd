@@ -29,7 +29,7 @@ const KEYMAP := {
 	"p1_light": [KEY_F],
 	"p1_medium": [KEY_G],
 	"p1_heavy": [KEY_H],
-	"p1_break": [KEY_R],
+	"p1_throw": [KEY_R],
 	"p1_special": [KEY_T],
 	"p2_left": [KEY_J],
 	"p2_right": [KEY_L],
@@ -40,7 +40,7 @@ const KEYMAP := {
 	"p2_medium": [KEY_APOSTROPHE, KEY_KP_2],
 	# 日本語キーボードの「]」(Enterの左)。英語キーボードでは「\」の位置。
 	"p2_heavy": [KEY_BACKSLASH, KEY_KP_3],
-	"p2_break": [KEY_P, KEY_KP_4],
+	"p2_throw": [KEY_P, KEY_KP_4],
 	# 日本語キーボードの「@」(Pの右)。英語キーボードでは「[」の位置。
 	"p2_special": [KEY_BRACKETLEFT, KEY_KP_5],
 }
@@ -124,6 +124,7 @@ func _ready() -> void:
 		f.stage_right = STAGE_RIGHT
 		f.projectile_fired.connect(_on_projectile_fired)
 		f.knocked_down.connect(_on_knocked_down)
+		f.guard_crushed.connect(_on_guard_crushed)
 	hud.main = self
 	set_p2_cpu(false)
 	_start_round()
@@ -315,7 +316,7 @@ func _is_throw(data: MoveData) -> bool:
 ## 猶予中は攻撃側を止めておき、抜けられなければ猶予の最後のフレームに当たる。
 func _start_throw(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 	attacker.on_attack_contact()
-	if defender.break_press_age == 0:
+	if defender.throw_press_age == 0:
 		_tech(attacker, defender, data)
 		return
 	defender.grabbed()
@@ -336,7 +337,7 @@ func _update_throw() -> void:
 		_clear_throw()
 		return
 	var data := _throw_data
-	if d.break_press_age == 0:
+	if d.throw_press_age == 0:
 		_clear_throw()
 		_tech(a, d, data)
 		return
@@ -505,6 +506,11 @@ func _shake_for_contact(stop: int, blocked: bool) -> void:
 		shake_screen(SCREEN_SHAKE_BLOCK, stop + 2)
 	else:
 		shake_screen(stop * SCREEN_SHAKE_HIT_PER_STOP, stop + 6)
+
+
+func _on_guard_crushed(fighter: Fighter) -> void:
+	_show_feedback("GUARD BREAK", fighter, Color(1.0, 0.45, 0.3))
+	shake_screen(SCREEN_SHAKE_DOWN, 16)
 
 
 func _on_knocked_down(fighter: Fighter) -> void:
