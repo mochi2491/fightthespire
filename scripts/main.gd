@@ -250,6 +250,10 @@ func _start_round() -> void:
 	feedback_timer = 0
 	p1.reset(Vector2(START_X[0], GROUND_Y), 1)
 	p2.reset(Vector2(START_X[1], GROUND_Y), -1)
+	# ゲージはラウンドをまたいで持ち越し、試合の最初だけ 0 にする
+	if round_number == 1:
+		p1.meter = 0.0
+		p2.meter = 0.0
 	for f: Fighter in [p1, p2]:
 		if f.cpu:
 			f.cpu.reset()
@@ -385,6 +389,7 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 	var was_airborne := not defender.is_on_ground()
 	var hp_before := defender.health
 	var blocked := defender.take_hit(data, attacker.facing)
+	_gain_meter(attacker, defender, data, blocked, hp_before - defender.health)
 	# 画面端で下がれない分は攻撃した側が下がる(飛び道具では下がらない)
 	defender.corner_push = true
 	_fa_blocked = blocked
@@ -396,6 +401,15 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 	attacker.apply_stop(stop)
 	defender.apply_stop(stop, BLOCK_SHAKE if blocked else HIT_SHAKE)
 	_shake_for_contact(stop, blocked, data)
+
+
+## 攻撃が当たった(ガードされた)ときのゲージ。当てた側と食らった側の両方が増える
+func _gain_meter(attacker: Fighter, defender: Fighter, data: MoveData, blocked: bool, damage: int) -> void:
+	if blocked:
+		attacker.add_meter(data.damage * Fighter.METER_BLOCK_RATIO)
+	else:
+		attacker.add_meter(damage * Fighter.METER_HIT_RATIO)
+		defender.add_meter(damage * Fighter.METER_DAMAGE_TAKEN_RATIO)
 
 
 ## ヒットを記録する。相手がのけぞり中に当てたらコンボ継続、そうでなければ1ヒット目から。
@@ -445,6 +459,7 @@ func _check_projectile_hits() -> void:
 			_start_frame_count(a.shooter, target, a.move)
 			var blocked := target.take_hit(a.move, a.direction)
 			target.corner_push = false
+			_gain_meter(a.shooter, target, a.move, blocked, hp_before - target.health)
 			_fa_blocked = blocked
 			if not blocked:
 				_register_hit(a.shooter, was_stunned, hp_before - target.health)

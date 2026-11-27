@@ -58,6 +58,18 @@
 | ガードブレイクされたときののけぞり | 60F | `Fighter.GUARD_CRUSH_STUN` |
 | ガードブレイクした攻撃のダメージ | 0 | `Fighter.take_hit()` |
 
+## ゲージ(仮)
+
+| 項目 | 値 | 場所 |
+|---|---|---|
+| 1本の量 | 100 | `Fighter.METER_BAR` |
+| 本数 | 3(最大 300) | `Fighter.METER_BARS` |
+| 前に歩いたとき | 1F に 0.25(1 秒で 15) | `Fighter.METER_WALK_GAIN` |
+| 攻撃を当てたとき | 与えたダメージの 1/10 | `Fighter.METER_HIT_RATIO` |
+| 攻撃をガードさせたとき | 技のダメージの 1/20 | `Fighter.METER_BLOCK_RATIO` |
+| 攻撃を食らったとき | 受けたダメージの 1/10 | `Fighter.METER_DAMAGE_TAKEN_RATIO` |
+| 試合開始時 | 0(ラウンドをまたいで持ち越す) | `main.gd` の `_start_round()` |
+
 ## ダウン・起き上がり
 
 | 項目 | 値 | 場所 |

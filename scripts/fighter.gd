@@ -79,6 +79,15 @@ const GUARD_REGEN_DELAY := 60
 const GUARD_REGEN_PER_FRAME := 5
 ## ガードブレイクされたときののけぞり
 const GUARD_CRUSH_STUN := 60
+## ゲージ(攻守で共有する1本)。METER_BAR ごとに区切られ、最大 METER_BARS 本。ラウンドをまたいで持ち越す。
+const METER_BAR := 100.0
+const METER_BARS := 3
+## 前に歩いている間、1F に増える量
+const METER_WALK_GAIN := 0.25
+## 攻撃を当てた / ガードさせた / 食らったときに増える量(ダメージに対する割合。ガードさせたときは技のダメージに対して)
+const METER_HIT_RATIO := 0.1
+const METER_BLOCK_RATIO := 0.05
+const METER_DAMAGE_TAKEN_RATIO := 0.1
 ## ガードさせたときのノックバック(ガードバック)の倍率。技の強さ(弱 / 中 / 強 / 必殺技)ごと
 const BLOCK_PUSH_SCALE := [0.7, 1.0, 1.3, 0.7]
 const TECH_PUSH := 840.0
@@ -137,6 +146,8 @@ var guard_segments := GUARD_SEGMENTS
 var guard_value := GUARD_SEGMENTS * GUARD_SEGMENT_SIZE
 ## 0 になるまでガード耐久値は回復しない
 var _guard_regen_wait := 0
+## ゲージ(0 〜 METER_BAR × METER_BARS)。reset() では戻さない(ラウンドをまたいで持ち越す)
+var meter := 0.0
 ## 画面端: 相手の打撃で端に押し付けられたら、下がれなかった分を相手(攻撃した側)が下がる。
 ## 飛び道具で押されたときは false(撃った側は下がらない)。main.gd が設定する。
 var corner_push := false
@@ -322,6 +333,8 @@ func _update_ground() -> void:
 			_set_state(State.IDLE)
 	else:
 		velocity.x = dir * (character.walk_speed if dir == facing else character.back_walk_speed)
+		if dir == facing:
+			add_meter(METER_WALK_GAIN)
 		if state != State.WALK:
 			_set_state(State.WALK)
 
@@ -668,6 +681,10 @@ func apply_stop(frames: int, shake := 0.0) -> void:
 func on_attack_contact() -> void:
 	attack_has_hit = true
 	cancel_window = CANCEL_WINDOW
+
+
+func add_meter(amount: float) -> void:
+	meter = clampf(meter + amount, 0.0, METER_BAR * METER_BARS)
 
 
 ## 今のガード耐久値の最大値(残っている区切りの分)

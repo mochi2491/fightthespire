@@ -9,6 +9,11 @@ const BAR_Y := 30.0
 const GUARD_BAR_WIDTH := 280.0
 const GUARD_BAR_HEIGHT := 7.0
 const GUARD_BAR_GAP := 4.0
+## ゲージ(画面の下、左右の端)
+const METER_SEG_WIDTH := 90.0
+const METER_HEIGHT := 12.0
+const METER_GAP := 6.0
+const METER_Y := 640.0
 
 var main: Node  # main.gd
 
@@ -26,6 +31,8 @@ func _draw() -> void:
 
 	_draw_guard_bar(p1, 480.0, true)
 	_draw_guard_bar(p2, 800.0, false)
+	_draw_meter(font, p1, true)
+	_draw_meter(font, p2, false)
 
 	draw_string(font, Vector2(40, BAR_Y + 54), "P1", HORIZONTAL_ALIGNMENT_LEFT, -1, 22)
 	var p2_label := "P2"
@@ -136,6 +143,26 @@ func _draw_guard_bar(f: Fighter, inner_x: float, left_side: bool) -> void:
 		var w := seg_w * ratio
 		var fx := x + (seg_w - w if left_side else 0.0)
 		draw_rect(Rect2(fx, y, w, GUARD_BAR_HEIGHT), Color(0.4, 0.75, 1.0))
+
+
+## ゲージを1本ずつ描く。P1 は左端から右へ、P2 は右端から左へ溜まる。溜まった本数を数字でも出す
+func _draw_meter(font: Font, f: Fighter, left_side: bool) -> void:
+	var n := Fighter.METER_BARS
+	var full := int(f.meter / Fighter.METER_BAR)
+	for i in n:
+		var offset := i * (METER_SEG_WIDTH + METER_GAP)
+		var x := 70.0 + offset if left_side else 1210.0 - offset - METER_SEG_WIDTH
+		var rect := Rect2(x, METER_Y, METER_SEG_WIDTH, METER_HEIGHT)
+		draw_rect(rect.grow(2), Color(0, 0, 0, 0.7))
+		draw_rect(rect, Color(0.15, 0.15, 0.2))
+		var ratio := clampf((f.meter - i * Fighter.METER_BAR) / Fighter.METER_BAR, 0.0, 1.0)
+		var w := METER_SEG_WIDTH * ratio
+		var fx := x if left_side else x + METER_SEG_WIDTH - w
+		var col := Color(1.0, 0.8, 0.2) if ratio >= 1.0 else Color(0.6, 0.5, 0.2)
+		draw_rect(Rect2(fx, METER_Y, w, METER_HEIGHT), col)
+	var num_x := 40.0 if left_side else 1222.0
+	draw_string_outline(font, Vector2(num_x, METER_Y + 14), str(full), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color.BLACK)
+	draw_string(font, Vector2(num_x, METER_Y + 14), str(full), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1.0, 0.8, 0.2) if full > 0 else Color(1, 1, 1, 0.6))
 
 
 func _draw_outlined(font: Font, pos: Vector2, text: String, size: int) -> void:
