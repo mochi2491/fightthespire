@@ -131,6 +131,11 @@ var guard_segments := GUARD_SEGMENTS
 var guard_value := GUARD_SEGMENTS * GUARD_SEGMENT_SIZE
 ## 0 になるまでガード耐久値は回復しない
 var _guard_regen_wait := 0
+## 画面端: 相手の打撃で端に押し付けられたら、下がれなかった分を相手(攻撃した側)が下がる。
+## 飛び道具で押されたときは false(撃った側は下がらない)。main.gd が設定する。
+var corner_push := false
+## 相手が画面端にいたために下がる速さ。どの状態でも動き、FRICTION で減っていく
+var _pushback := 0.0
 
 ## ボタン名 -> 先行入力の残りフレーム
 var _buffer := {}
@@ -174,6 +179,8 @@ func reset(start_position: Vector2, start_facing: int) -> void:
 	guard_segments = GUARD_SEGMENTS
 	guard_value = guard_max()
 	_guard_regen_wait = 0
+	corner_push = false
+	_pushback = 0.0
 	_cancel_flash = 0
 	input_enabled = false
 	_set_state(State.IDLE)
@@ -469,6 +476,14 @@ func _apply_physics(delta: float) -> void:
 	var advancing := state == State.ATTACK and current_move() != null and current_move().advance_speed != 0.0
 	if is_on_ground() and not advancing and state in [State.ATTACK, State.HITSTUN, State.BLOCKSTUN, State.KO, State.DOWN, State.GRABBED, State.TECH]:
 		velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
+	# 画面端に押し付けられたぶんのノックバックは、攻撃した側が下がる
+	if _pushback != 0.0:
+		position.x += _pushback * delta
+		_pushback = move_toward(_pushback, 0.0, FRICTION * delta)
+	var pressed_to_wall := (position.x <= stage_left and velocity.x < 0.0) or (position.x >= stage_right and velocity.x > 0.0)
+	if pressed_to_wall and corner_push and state in [State.HITSTUN, State.BLOCKSTUN] and is_on_ground() 			and opponent != null and opponent.is_on_ground():
+		opponent._pushback = -velocity.x
+		velocity.x = 0.0
 	position.x = clampf(position.x, stage_left, stage_right)
 
 

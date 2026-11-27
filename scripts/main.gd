@@ -383,6 +383,8 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 	var was_airborne := not defender.is_on_ground()
 	var hp_before := defender.health
 	var blocked := defender.take_hit(data, attacker.facing)
+	# 画面端で下がれない分は攻撃した側が下がる(飛び道具では下がらない)
+	defender.corner_push = true
 	_fa_blocked = blocked
 	if not blocked:
 		_register_hit(attacker, was_stunned, hp_before - defender.health)
@@ -440,6 +442,7 @@ func _check_projectile_hits() -> void:
 			var hp_before := target.health
 			_start_frame_count(a.shooter, target, a.move)
 			var blocked := target.take_hit(a.move, a.direction)
+			target.corner_push = false
 			_fa_blocked = blocked
 			if not blocked:
 				_register_hit(a.shooter, was_stunned, hp_before - target.health)
