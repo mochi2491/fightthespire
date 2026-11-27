@@ -59,6 +59,8 @@ const DASH_SPEED := 650.0
 const BACKSTEP_FRAMES := 22
 const BACKSTEP_MOVE_FRAMES := 14
 const BACKSTEP_SPEED := 520.0
+## 前ステップ中に押したボタンの先行入力の猶予。前ステップが終わる 8F 前までに押せば、終わった瞬間に出る
+const DASH_INPUT_BUFFER := 8
 ## 投げ抜け: 崩しが当たったフレームを含めて THROW_TECH_FRAMES の間に崩しボタンを押すと抜けられる。
 ## 当たる前に押した分(先行入力)は数えない。
 const THROW_TECH_FRAMES := 3
@@ -184,7 +186,7 @@ func tick(delta: float) -> void:
 	for button: String in BUFFERED_BUTTONS:
 		if _just_pressed(button):
 			# 押したフレームを含めて INPUT_BUFFER 先のフレームまで有効(このフレームの終わりに1減る)
-			_buffer[button] = INPUT_BUFFER + 1
+			_buffer[button] = _buffer_frames() + 1
 	_update_throw_input()
 	if hitstop > 0:
 		hitstop -= 1
@@ -375,6 +377,11 @@ func _start_step(forward: bool) -> void:
 		_set_state(State.BACKSTEP)
 
 
+## 今押したボタンの先行入力の猶予(前ステップ中だけ長い)
+func _buffer_frames() -> int:
+	return DASH_INPUT_BUFFER if state == State.DASH else INPUT_BUFFER
+
+
 ## 弱と中が THROW_INPUT_FRAMES 以内に押されたら、投げのボタンが押されたことにする。
 ## このときは弱・中の先行入力を消す(弱や中が出ないように)。
 func _update_throw_input() -> void:
@@ -384,7 +391,7 @@ func _update_throw_input() -> void:
 	var m: int = _press_age["medium"]
 	if (l == 0 and m < THROW_INPUT_FRAMES) or (m == 0 and l < THROW_INPUT_FRAMES):
 		throw_press_age = 0
-		_buffer["throw"] = INPUT_BUFFER + 1
+		_buffer["throw"] = _buffer_frames() + 1
 		_buffer.erase("light")
 		_buffer.erase("medium")
 		_press_age = {"light": 99, "medium": 99}
