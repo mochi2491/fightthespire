@@ -71,8 +71,10 @@ const THROW_CONVERTIBLE := ["stand_light", "crouch_light", "stand_medium", "stan
 ## 途中で止められず、無敵は無い。前半の *_MOVE_FRAMES だけ動き、残りは止まっている。
 const DASH_TAP_WINDOW := 12
 const DASH_FRAMES := 18
-const DASH_MOVE_FRAMES := 12
-const DASH_SPEED := 650.0
+## 前ステップは踏み出しの瞬間が一番速く、DASH_MOVE_FRAMES かけて止まるまで減速する(メリハリを付けるため)。
+## 進む距離 = DASH_SPEED ÷ 60 × (DASH_MOVE_FRAMES + 1) ÷ 2(今は約 140)
+const DASH_MOVE_FRAMES := 10
+const DASH_SPEED := 1500.0
 const BACKSTEP_FRAMES := 22
 const BACKSTEP_MOVE_FRAMES := 14
 const BACKSTEP_SPEED := 520.0
@@ -258,8 +260,7 @@ func tick(delta: float) -> void:
 				actionable = true
 				_update_ground()
 		State.DASH:
-			if state_frame > DASH_MOVE_FRAMES:
-				velocity.x = 0.0
+			velocity.x = facing * DASH_SPEED * maxf(1.0 - float(state_frame) / DASH_MOVE_FRAMES, 0.0)
 			if state_frame >= DASH_FRAMES:
 				_to_neutral()
 				actionable = true
@@ -941,6 +942,13 @@ func _draw() -> void:
 		draw_rect(Rect2(-w / 2.0, -h, w, h), c)
 		draw_circle(Vector2(lerpf(-facing * 70.0, 0.0, t), -h - 20.0 * t), 22, c)
 		return
+
+	# 前ステップの踏み出し: 後ろに残像を残す
+	if state == State.DASH and state_frame < DASH_MOVE_FRAMES:
+		var fade := 1.0 - float(state_frame) / DASH_MOVE_FRAMES
+		for k in 2:
+			var back := -facing * (24.0 + 22.0 * k)
+			draw_rect(Rect2(back - 30, -140, 60, 140), Color(body_color, 0.28 * fade / (k + 1)))
 
 	# 体と頭(踏み込み中は少し縮む)
 	var body := Rect2(-30, -140, 60, 140)

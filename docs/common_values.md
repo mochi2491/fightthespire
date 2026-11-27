@@ -39,8 +39,8 @@
 | 項目 | 値 | 場所 |
 |---|---|---|
 | 前ステップの全体 | 18F | `Fighter.DASH_FRAMES` |
-| 前ステップで動くフレーム | 最初の 12F | `Fighter.DASH_MOVE_FRAMES` |
-| 前ステップの速さ | 650(約 130 進む) | `Fighter.DASH_SPEED` |
+| 前ステップで動くフレーム | 最初の 10F(踏み出しが一番速く、だんだん減速して止まる) | `Fighter.DASH_MOVE_FRAMES` |
+| 前ステップの速さ | 踏み出し 1500 → 0(約 140 進む) | `Fighter.DASH_SPEED` |
 | バックステップの全体 | 22F | `Fighter.BACKSTEP_FRAMES` |
 | バックステップで動くフレーム | 最初の 14F | `Fighter.BACKSTEP_MOVE_FRAMES` |
 | バックステップの速さ | 520(約 120 下がる) | `Fighter.BACKSTEP_SPEED` |
