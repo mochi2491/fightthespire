@@ -9,7 +9,7 @@ extends Resource
 ##   special(必殺技) / special_forward(前+必殺技) / special_down(下+必殺技) / special_back(後ろ+必殺技)
 
 @export_group("Frames")
-## guard_break の startup / active / recovery は全キャラ共通(CharacterData.BREAK_*)で、ここの値は使わない。
+## guard_break の startup / active / recovery と hitbox_offset / hitbox_size は全キャラ共通(CharacterData.BREAK_*)で、ここの値は使わない。
 ## 発生までのフレーム数
 @export var startup := 4
 ## 攻撃判定が出ているフレーム数

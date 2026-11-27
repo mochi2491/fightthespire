@@ -16,13 +16,16 @@ extends Resource
 ## 技名 -> MoveData。技名の一覧は MoveData の説明を参照。
 @export var moves: Dictionary = {}
 
-## 崩し(guard_break)のフレームは共通システムなので全キャラ共通。
-## キャラの .tres に書いた startup / active / recovery は使わず、この値で上書きする。
-## (全体フレーム = 発生 + 持続 + 硬直 = 39F)
+## 崩し(guard_break)のフレームとリーチは共通システムなので全キャラ共通。
+## キャラの .tres に書いた startup / active / recovery / hitbox_offset / hitbox_size は使わず、この値で上書きする。
+## (全体フレーム = 発生 + 持続 + 硬直)
 ## ダメージやのけぞり・ダウンなど、当てた後の状況はキャラごとに .tres で変える。
 const BREAK_STARTUP := 12
 const BREAK_ACTIVE := 2
 const BREAK_RECOVERY := 25
+## 攻撃判定の中心(前向きのとき。足元が原点)と大きさ
+const BREAK_HITBOX_OFFSET := Vector2(40, -100)
+const BREAK_HITBOX_SIZE := Vector2(30, 70)
 
 
 func has_move(move_name: String) -> bool:
@@ -35,4 +38,6 @@ func get_move(move_name: String) -> MoveData:
 		m.startup = BREAK_STARTUP
 		m.active = BREAK_ACTIVE
 		m.recovery = BREAK_RECOVERY
+		m.hitbox_offset = BREAK_HITBOX_OFFSET
+		m.hitbox_size = BREAK_HITBOX_SIZE
 	return m
