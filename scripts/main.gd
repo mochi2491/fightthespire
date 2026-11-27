@@ -76,6 +76,31 @@ var feedback_position := Vector2.ZERO
 var feedback_color := Color.WHITE
 var feedback_timer := 0
 
+# --- トレーニングモード(F3 で切り替え) ---
+var training := false
+## 2P(ダミー)の動き。Manual は 2P のキーで操作、CPU は対戦用の CPU。
+const DUMMY_MODES := ["Stand", "Crouch", "Jump", "Manual", "CPU"]
+const DUMMY_GUARDS := ["None", "All", "After 1st hit"]
+var dummy_mode := 0
+var dummy_guard := 0
+## 動ける状態がこのフレーム数続いたら体力を全回復する
+const TRAINING_REFILL_FRAMES := 40
+var _refill_count := [0, 0]
+## 有利フレームの計測(攻撃が当たった/ガードされた瞬間から、両者が動けるようになるまで)
+var _fa_active := false
+var _fa_attacker: Fighter
+var _fa_defender: Fighter
+var _fa_frame := 0
+var _fa_attacker_free := -1
+var _fa_defender_free := -1
+var _fa_move := ""
+var _fa_blocked := false
+## 当たったフレーム自身は数えない(そのフレームの「動けた」は当たる前のもの)
+var _fa_skip := false
+## 表示用の結果(例: "P1 stand_light  GUARD  -3F")。advantage は正なら攻撃側有利。
+var frame_result := ""
+var frame_advantage := 0
+
 
 func _ready() -> void:
 	_setup_input()
@@ -109,14 +134,29 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F1:
 				Fighter.show_hitboxes = not Fighter.show_hitboxes
 			KEY_F2:
-				set_p2_cpu(p2.cpu == null)
+				if not training:
+					set_p2_cpu(p2.cpu == null)
+			KEY_F3:
+				set_training(not training)
+			KEY_F4:
+				if training:
+					reset_training_positions()
+			KEY_F5:
+				if training:
+					dummy_mode = (dummy_mode + 1) % DUMMY_MODES.size()
+					_apply_dummy()
+			KEY_F6:
+				if training:
+					dummy_guard = (dummy_guard + 1) % DUMMY_GUARDS.size()
+					_apply_dummy()
 			KEY_ESCAPE:
 				get_tree().quit()
 
 
 func _physics_process(delta: float) -> void:
 	phase_frame += 1
-	match phase:
+	# トレーニング中はラウンドもタイマーも進めない
+	match phase if not training else -1:
 		Phase.INTRO:
 			message = "ROUND %d" % round_number if phase_frame < 60 else "FIGHT!"
 			if phase_frame >= 90:
@@ -153,6 +193,8 @@ func _physics_process(delta: float) -> void:
 		_check_hits()
 	_cleanup_projectiles()
 	_update_combo_timers()
+	if training:
+		_update_training()
 	_update_screen_shake()
 	if feedback_timer > 0:
 		feedback_timer -= 1
@@ -224,7 +266,7 @@ func _check_hits() -> void:
 	if hit_p1:
 		_apply_hit(p2, p1, data_p2)
 	_check_projectile_hits()
-	if p1.health == 0 or p2.health == 0:
+	if not training and (p1.health == 0 or p2.health == 0):
 		_end_round(false)
 
 
@@ -237,11 +279,13 @@ func _hits(attacker: Fighter, defender: Fighter) -> bool:
 
 
 func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
+	_start_frame_count(attacker, defender, data)
 	attacker.on_attack_contact()
 	var was_stunned := defender.state == Fighter.State.HITSTUN
 	var was_airborne := not defender.is_on_ground()
 	var hp_before := defender.health
 	var blocked := defender.take_hit(data, attacker.facing)
+	_fa_blocked = blocked
 	if not blocked:
 		_register_hit(attacker, was_stunned, hp_before - defender.health)
 		if was_airborne and data.air_hit_label != "":
@@ -296,7 +340,9 @@ func _check_projectile_hits() -> void:
 		if a.get_hitbox().intersects(target.get_hurtbox()) and target.can_be_hit_by(a.move):
 			var was_stunned := target.state == Fighter.State.HITSTUN
 			var hp_before := target.health
+			_start_frame_count(a.shooter, target, a.move)
 			var blocked := target.take_hit(a.move, a.direction)
+			_fa_blocked = blocked
 			if not blocked:
 				_register_hit(a.shooter, was_stunned, hp_before - target.health)
 			# 撃った側は止めず、食らった側だけ止める
@@ -420,3 +466,121 @@ func _draw() -> void:
 	draw_rect(Rect2(-m, GROUND_Y * 0.55, 1280 + m * 2, GROUND_Y * 0.45), Color(0.22, 0.2, 0.32))
 	draw_rect(Rect2(-m, GROUND_Y, 1280 + m * 2, 720 - GROUND_Y + m), Color(0.32, 0.27, 0.24))
 	draw_line(Vector2(-m, GROUND_Y), Vector2(1280 + m, GROUND_Y), Color(0.55, 0.48, 0.4), 3.0)
+
+
+# --- トレーニングモード ---
+
+func set_training(enabled: bool) -> void:
+	training = enabled
+	for f: Fighter in [p1, p2]:
+		f.no_ko = enabled
+	frame_result = ""
+	_fa_active = false
+	wins = [0, 0]
+	round_number = 1
+	if enabled:
+		_apply_dummy()
+		reset_training_positions()
+		_set_phase(Phase.FIGHT)
+	else:
+		set_p2_cpu(false)
+		_start_round()
+
+
+## 位置と体力を戻す。1P が左右を押していれば、ダミーをその方向の画面端に置く。
+func reset_training_positions() -> void:
+	_clear_projectiles()
+	combo_hits = [0, 0]
+	combo_damage = [0, 0]
+	combo_timer = [0, 0]
+	feedback_timer = 0
+	_fa_active = false
+	_refill_count = [0, 0]
+	var dir := int(signf(Input.get_axis("p1_left", "p1_right")))
+	var x1: float = START_X[0]
+	var x2: float = START_X[1]
+	if dir > 0:
+		x1 = STAGE_RIGHT - 200.0
+		x2 = STAGE_RIGHT - 20.0
+	elif dir < 0:
+		x1 = STAGE_LEFT + 200.0
+		x2 = STAGE_LEFT + 20.0
+	p1.reset(Vector2(x1, GROUND_Y), 1 if x2 > x1 else -1)
+	p2.reset(Vector2(x2, GROUND_Y), -1 if x2 > x1 else 1)
+	for f: Fighter in [p1, p2]:
+		f.input_enabled = true
+		if f.cpu:
+			f.cpu.reset()
+
+
+## ダミーの設定を 2P に反映する
+func _apply_dummy() -> void:
+	match DUMMY_MODES[dummy_mode]:
+		"Manual":
+			p2.cpu = null
+		"CPU":
+			if not p2.cpu or p2.cpu is TrainingDummy:
+				p2.cpu = CpuController.new(p2)
+		_:
+			var d := p2.cpu as TrainingDummy
+			if d == null:
+				d = TrainingDummy.new(p2)
+				p2.cpu = d
+			d.action = dummy_mode as TrainingDummy.Action
+			d.guard = dummy_guard as TrainingDummy.Guard
+
+
+func _update_training() -> void:
+	# しばらく動ける状態が続いたら体力を戻す
+	var calm := [Fighter.State.IDLE, Fighter.State.WALK, Fighter.State.CROUCH, Fighter.State.JUMP, Fighter.State.PREJUMP]
+	for i in 2:
+		var f: Fighter = p1 if i == 0 else p2
+		if f.state in calm and f.hitstop == 0:
+			_refill_count[i] += 1
+			if _refill_count[i] >= TRAINING_REFILL_FRAMES and f.health < f.max_health:
+				f.health = f.max_health
+				f.health_changed.emit(f.health, f.max_health)
+		else:
+			_refill_count[i] = 0
+
+	# 有利フレーム: 両者が最初に地上で動けたフレームの差
+	if not _fa_active:
+		return
+	if _fa_skip:
+		_fa_skip = false
+		return
+	_fa_frame += 1
+	if _fa_attacker_free < 0 and _fa_attacker.actionable:
+		_fa_attacker_free = _fa_frame
+	if _fa_defender_free < 0 and _fa_defender.actionable:
+		_fa_defender_free = _fa_frame
+	if _fa_attacker_free >= 0 and _fa_defender_free >= 0:
+		_fa_active = false
+		frame_advantage = _fa_defender_free - _fa_attacker_free
+		frame_result = "P%d %s  %s  %+dF" % [
+			1 if _fa_attacker == p1 else 2, _fa_move,
+			"GUARD" if _fa_blocked else "HIT", frame_advantage]
+
+
+## 攻撃が当たった(ガードされた)瞬間から有利フレームを数え始める。
+## コンボ中は当たるたびに数え直すので、最後の1発の結果が残る。
+func _start_frame_count(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
+	if not training:
+		return
+	_fa_active = true
+	_fa_attacker = attacker
+	_fa_defender = defender
+	_fa_frame = 0
+	_fa_skip = true
+	_fa_move = _move_name(attacker, data)
+	# 飛び道具が当たる前に撃った側がもう動けていれば、0フレーム目から動ける扱い
+	var free_now := attacker.state in [Fighter.State.IDLE, Fighter.State.WALK, Fighter.State.CROUCH] and attacker.hitstop == 0
+	_fa_attacker_free = 0 if free_now else -1
+	_fa_defender_free = -1
+
+
+func _move_name(fighter: Fighter, data: MoveData) -> String:
+	for key: String in fighter.character.moves:
+		if fighter.character.moves[key] == data:
+			return key
+	return "?"

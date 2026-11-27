@@ -21,18 +21,25 @@ func _draw() -> void:
 	_draw_bar(Rect2(740, BAR_Y, BAR_WIDTH, BAR_HEIGHT), float(p2.health) / p2.max_health, false)
 
 	draw_string(font, Vector2(40, BAR_Y + 54), "P1", HORIZONTAL_ALIGNMENT_LEFT, -1, 22)
-	var p2_label := "CPU  P2" if p2.cpu else "P2"
+	var p2_label := "P2"
+	if p2.cpu is TrainingDummy:
+		p2_label = "DUMMY  P2"
+	elif p2.cpu:
+		p2_label = "CPU  P2"
 	draw_string(font, Vector2(1240 - 200, BAR_Y + 54), p2_label, HORIZONTAL_ALIGNMENT_RIGHT, 200, 22)
 
-	# ラウンド勝利マーカー
-	for i in main.WINS_NEEDED:
+	# ラウンド勝利マーカー(トレーニング中は出さない)
+	for i in (0 if main.training else main.WINS_NEEDED):
 		var won1: bool = main.wins[0] > i
 		var won2: bool = main.wins[1] > i
 		draw_circle(Vector2(530 - i * 24, BAR_Y + 46), 8, Color.GOLD if won1 else Color(1, 1, 1, 0.2))
 		draw_circle(Vector2(750 + i * 24, BAR_Y + 46), 8, Color.GOLD if won2 else Color(1, 1, 1, 0.2))
 
-	# タイマー
-	draw_string(font, Vector2(560, BAR_Y + 34), str(main.time_left), HORIZONTAL_ALIGNMENT_CENTER, 160, 44)
+	# タイマー(トレーニング中は設定を表示)
+	if main.training:
+		_draw_training(font)
+	else:
+		draw_string(font, Vector2(560, BAR_Y + 34), str(main.time_left), HORIZONTAL_ALIGNMENT_CENTER, 160, 44)
 
 	# コンボカウンター(2ヒット以上で表示、攻撃側の体力バーの下)
 	for i in 2:
@@ -69,7 +76,25 @@ func _draw() -> void:
 	var hint := Color(1, 1, 1, 0.6)
 	draw_string(font, Vector2(20, 684), "P1: A/D move  W jump  S crouch  F light  G heavy  H special  R break", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
 	draw_string(font, Vector2(660, 684), "P2: J/L move  I jump  K crouch  ; light  : heavy  ] special  P break", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
-	draw_string(font, Vector2(20, 708), "Special + fwd: thrust / + down: anti-air   Back = block   F1: hitboxes   F2: P2 CPU   Esc: quit", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
+	draw_string(font, Vector2(20, 708), "Special + fwd: thrust / + down: anti-air   Back = block   F1: hitboxes   F2: P2 CPU   F3: training   Esc: quit", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
+
+
+func _draw_training(font: Font) -> void:
+	draw_string(font, Vector2(540, BAR_Y + 26), "TRAINING", HORIZONTAL_ALIGNMENT_CENTER, 200, 26, Color(0.5, 0.9, 1.0))
+	var c := Color(1, 1, 1, 0.85)
+	var lines := [
+		"F5  Dummy: %s" % main.DUMMY_MODES[main.dummy_mode],
+		"F6  Guard: %s" % main.DUMMY_GUARDS[main.dummy_guard],
+		"F4  Reset (hold left/right: corner)",
+	]
+	for i in lines.size():
+		draw_string(font, Vector2(440, BAR_Y + 56 + i * 20), lines[i], HORIZONTAL_ALIGNMENT_CENTER, 400, 16, c)
+	# 最後に当てた/ガードされた技の有利フレーム
+	if main.frame_result != "":
+		var adv: int = main.frame_advantage
+		var col := Color(0.5, 1.0, 0.6) if adv > 0 else (Color(1.0, 0.5, 0.45) if adv < 0 else Color.WHITE)
+		draw_string_outline(font, Vector2(340, 650), main.frame_result, HORIZONTAL_ALIGNMENT_CENTER, 600, 28, 6, Color.BLACK)
+		draw_string(font, Vector2(340, 650), main.frame_result, HORIZONTAL_ALIGNMENT_CENTER, 600, 28, col)
 
 
 func _draw_bar(rect: Rect2, ratio: float, anchor_right: bool) -> void:

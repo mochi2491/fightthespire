@@ -69,6 +69,10 @@ var cpu: CpuController = null
 var attack_serial := 0
 ## 0より大きい間は必殺技キャンセルできる(on_attack_contact で開く)
 var cancel_window := 0
+## トレーニングモード用: 体力が0になってもKOしない
+var no_ko := false
+## このフレームに地上で自由に動けたか(有利フレームの計測に使う)
+var actionable := false
 
 var _special_buffer := 0
 var _cancel_flash := 0
@@ -110,6 +114,7 @@ func reset(start_position: Vector2, start_facing: int) -> void:
 
 
 func tick(delta: float) -> void:
+	actionable = false
 	if _just_pressed("special"):
 		_special_buffer = SPECIAL_BUFFER
 	if hitstop > 0:
@@ -121,6 +126,7 @@ func tick(delta: float) -> void:
 	state_frame += 1
 	match state:
 		State.IDLE, State.WALK, State.CROUCH:
+			actionable = true
 			_update_ground()
 		State.JUMP:
 			_update_air()
@@ -453,7 +459,7 @@ func take_hit(move: MoveData, from_dir: int) -> bool:
 	health_changed.emit(health, max_health)
 	current_attack = ""
 	cancel_window = 0
-	if health == 0:
+	if health == 0 and not no_ko:
 		crouched = false
 		_set_state(State.KO)
 		velocity = Vector2(from_dir * 450.0, -650.0)
