@@ -573,8 +573,10 @@ func take_hit(move: MoveData, from_dir: int) -> bool:
 		velocity.x = from_dir * move.knockback * 0.7
 		queue_redraw()
 		return true
-	health = maxi(health - move.damage, 0)
-	health_changed.emit(health, max_health)
+	# ガードブレイクした攻撃はダメージ無し(のけぞりだけ)
+	if not crushed:
+		health = maxi(health - move.damage, 0)
+		health_changed.emit(health, max_health)
 	current_attack = ""
 	cancel_window = 0
 	if health == 0 and not no_ko:
