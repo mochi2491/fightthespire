@@ -124,9 +124,12 @@ var screen_freeze := 0
 const SE_VOICES := 8
 ## 技の強さ(弱 / 中 / 強 / 必殺技)ごとのヒット音とガード音。必殺技は今は強と同じ音
 const SE_HIT := ["res://assets/se/hit_light.wav", "res://assets/se/hit_medium.wav", "res://assets/se/hit_heavy.wav", "res://assets/se/hit_heavy.wav"]
-const SE_GUARD := ["res://assets/se/guard_light.wav", "res://assets/se/guard_medium.wav", "res://assets/se/guard_heavy.wav", "res://assets/se/guard_heavy.wav"]
+## ガード音は1つの音(Audacity で作ったもの)を、強さごとに音の高さと音量を変えて鳴らす
+const SE_GUARD := "res://assets/se/guard.wav"
+const SE_GUARD_PITCH := [1.15, 1.0, 0.88, 0.88]
+const SE_GUARD_DB := [-4.0, 0.0, 2.0, 2.0]
 var _se_hit: Array[AudioStream] = []
-var _se_guard: Array[AudioStream] = []
+var _se_guard: AudioStream
 var _se_players: Array[AudioStreamPlayer] = []
 var _se_next := 0
 ## このフレームの当たり判定の前に、硬直中だったか(相打ちで先に当たった側の状態が変わる前に取っておく)
@@ -458,28 +461,30 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 func _setup_se() -> void:
 	for path: String in SE_HIT:
 		_se_hit.append(load(path))
-	for path: String in SE_GUARD:
-		_se_guard.append(load(path))
+	_se_guard = load(SE_GUARD)
 	for i in SE_VOICES:
 		var player := AudioStreamPlayer.new()
 		add_child(player)
 		_se_players.append(player)
 
 
-func _play_se(stream: AudioStream) -> void:
+func _play_se(stream: AudioStream, pitch := 1.0, volume_db := 0.0) -> void:
 	if stream == null or _se_players.is_empty():
 		return
 	var player := _se_players[_se_next]
 	_se_next = (_se_next + 1) % _se_players.size()
 	player.stream = stream
+	player.pitch_scale = pitch
+	player.volume_db = volume_db
 	player.play()
 
 
 ## 攻撃が当たった・ガードされたときの音(技の強さで変える)
 func _play_contact_se(data: MoveData, blocked: bool) -> void:
-	var list := _se_guard if blocked else _se_hit
-	if data.strength < list.size():
-		_play_se(list[data.strength])
+	if blocked:
+		_play_se(_se_guard, SE_GUARD_PITCH[data.strength], SE_GUARD_DB[data.strength])
+	elif data.strength < _se_hit.size():
+		_play_se(_se_hit[data.strength])
 
 
 ## 攻撃が当たった(ガードされた)ときのゲージ。当てた側と食らった側の両方が増える

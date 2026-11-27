@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://0vl0rjk5uofh"
-path="res://.godot/imported/guard_heavy.wav-c9a3240800d7530f300e610c42480065.sample"
+uid="uid://b861xx8b4enna"
+path="res://.godot/imported/guard.wav-60a32ca40182aff93a4f574d9212889a.sample"
 
 [deps]
 
-source_file="res://assets/se/guard_heavy.wav"
-dest_files=["res://.godot/imported/guard_heavy.wav-c9a3240800d7530f300e610c42480065.sample"]
+source_file="res://assets/se/guard.wav"
+dest_files=["res://.godot/imported/guard.wav-60a32ca40182aff93a4f574d9212889a.sample"]
 
 [params]
 

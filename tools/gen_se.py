@@ -97,10 +97,7 @@ def main() -> None:
     write("hit_light", hit(0.09, 0.025, 0.55, 300, 160, 0.25, 1.4, 1), 0.7)
     write("hit_medium", hit(0.13, 0.035, 0.45, 220, 100, 0.4, 1.8, 2), 0.82)
     write("hit_heavy", hit(0.2, 0.05, 0.35, 150, 60, 0.6, 2.4, 3), 0.95)
-    # ガード「ガッ」: ヒットより短く鈍い。強いほど低く、ざらつきが強い
-    write("guard_light", guard(0.06, 0.25, 2.5, 220, 11), 0.5)
-    write("guard_medium", guard(0.08, 0.2, 3.0, 170, 12), 0.6)
-    write("guard_heavy", guard(0.11, 0.15, 3.5, 120, 13), 0.7)
+    # ガード音は Audacity で作った assets/se/guard.wav を使うので、ここでは作らない
 
 
 if __name__ == "__main__":
