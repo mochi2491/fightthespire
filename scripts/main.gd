@@ -118,6 +118,17 @@ var _throw_data: MoveData = null
 var _throw_frames := 0
 ## 暗転(当身で打撃を取ったとき・超必殺技を出したとき)の残りフレーム。暗転中は弾とタイマーが止まる
 var screen_freeze := 0
+
+# --- 効果音(仮) ---
+## 同時に鳴らせる数
+const SE_VOICES := 8
+## 技の強さ(弱 / 中 / 強 / 必殺技)ごとのヒット音とガード音。必殺技は今は強と同じ音
+const SE_HIT := ["res://assets/se/hit_light.wav", "res://assets/se/hit_medium.wav", "res://assets/se/hit_heavy.wav", "res://assets/se/hit_heavy.wav"]
+const SE_GUARD := ["res://assets/se/guard_light.wav", "res://assets/se/guard_medium.wav", "res://assets/se/guard_heavy.wav", "res://assets/se/guard_heavy.wav"]
+var _se_hit: Array[AudioStream] = []
+var _se_guard: Array[AudioStream] = []
+var _se_players: Array[AudioStreamPlayer] = []
+var _se_next := 0
 ## このフレームの当たり判定の前に、硬直中だったか(相打ちで先に当たった側の状態が変わる前に取っておく)
 var _in_recovery := {}
 var frame_advantage := 0
@@ -136,6 +147,7 @@ func _ready() -> void:
 		f.guard_crushed.connect(_on_guard_crushed)
 		f.super_started.connect(_on_super_started)
 	hud.main = self
+	_setup_se()
 	set_p2_cpu(false)
 	_start_round()
 
@@ -426,6 +438,7 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 	var was_airborne := not defender.is_on_ground()
 	var hp_before := defender.health
 	var blocked := defender.take_hit(data, attacker.facing)
+	_play_contact_se(data, blocked)
 	_gain_meter(attacker, defender, data, blocked, hp_before - defender.health)
 	# 画面端で下がれない分は攻撃した側が下がる(飛び道具では下がらない)
 	defender.corner_push = true
@@ -440,6 +453,33 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 	attacker.apply_stop(stop)
 	defender.apply_stop(stop, BLOCK_SHAKE if blocked else HIT_SHAKE)
 	_shake_for_contact(stop, blocked, data)
+
+
+func _setup_se() -> void:
+	for path: String in SE_HIT:
+		_se_hit.append(load(path))
+	for path: String in SE_GUARD:
+		_se_guard.append(load(path))
+	for i in SE_VOICES:
+		var player := AudioStreamPlayer.new()
+		add_child(player)
+		_se_players.append(player)
+
+
+func _play_se(stream: AudioStream) -> void:
+	if stream == null or _se_players.is_empty():
+		return
+	var player := _se_players[_se_next]
+	_se_next = (_se_next + 1) % _se_players.size()
+	player.stream = stream
+	player.play()
+
+
+## 攻撃が当たった・ガードされたときの音(技の強さで変える)
+func _play_contact_se(data: MoveData, blocked: bool) -> void:
+	var list := _se_guard if blocked else _se_hit
+	if data.strength < list.size():
+		_play_se(list[data.strength])
 
 
 ## 攻撃が当たった(ガードされた)ときのゲージ。当てた側と食らった側の両方が増える
@@ -509,6 +549,7 @@ func _check_projectile_hits() -> void:
 			var hp_before := target.health
 			_start_frame_count(a.shooter, target, a.move)
 			var blocked := target.take_hit(a.move, a.direction)
+			_play_contact_se(a.move, blocked)
 			target.corner_push = false
 			_gain_meter(a.shooter, target, a.move, blocked, hp_before - target.health)
 			_fa_blocked = blocked
