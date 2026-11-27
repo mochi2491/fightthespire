@@ -8,6 +8,7 @@ extends Resource
 ##   stand_light_2 / stand_light_3(5弱の追撃) / stand_medium_close(近距離の立ち中)
 ##   air_light / air_medium / air_heavy / throw
 ##   special(必殺技) / special_forward(前+必殺技) / special_down(下+必殺技) / special_back(後ろ+必殺技)
+##   super(超必殺技: 必殺技+システム2) / super_forward(前+必殺技+システム2)
 
 @export_group("Frames")
 ## throw の startup / active / recovery と hitbox_offset / hitbox_size は全キャラ共通(CharacterData.THROW_*)で、ここの値は使わない。
@@ -67,6 +68,12 @@ extends Resource
 @export var projectile_size := Vector2(44, 32)
 ## 弾の発射位置(足元からの相対。x は前方向が正)
 @export var projectile_offset := Vector2(70, -110)
+
+@export_group("Super")
+## 超必殺技で使うゲージの本数(超必殺技以外は 0)
+@export var meter_cost := 0
+## 超必殺技をキャンセルで出せる技。Normal: 必殺技キャンセルできる通常技から / Special: 必殺技から
+@export_enum("Normal", "Special") var super_cancel_from := 0
 
 @export_group("Feedback")
 ## 空中の相手に当たったときに表示する文字(例: ANTI-AIR)。空なら表示しない。

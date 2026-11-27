@@ -12,6 +12,8 @@ signal projectile_fired(shooter: Fighter, spawn_position: Vector2, direction: in
 signal knocked_down(fighter: Fighter)
 ## ガードブレイクされた瞬間に発行
 signal guard_crushed(fighter: Fighter)
+## 超必殺技を出した瞬間に発行(main.gd が暗転させる)
+signal super_started(fighter: Fighter)
 
 enum State {IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO, DOWN, WAKEUP, PREJUMP, GRABBED, TECH, DASH, BACKSTEP, PARRY}
 
@@ -52,6 +54,10 @@ const BUFFERED_BUTTONS := ["light", "medium", "heavy", "special", "system1"]
 const PARRY_ACTIVE := 4
 const PARRY_RECOVERY := 30
 const PARRY_FREEZE := 30
+## 超必殺技(必殺技+システム2。同時押しの猶予は投げと同じ)。ニュートラルで super、前で super_forward。
+## 出した瞬間に SUPER_FREEZE の間暗転する(発生は暗転のあとから数える)。
+## ゲージが足りないときは普通の必殺技が出る。
+const SUPER_FREEZE := 30
 ## 投げは弱と中の同時押し。2つをこのフレーム数以内に押すと投げになる(投げ抜けも同じ)。
 ## 片方が先に出始めても、出始めのこのフレーム数以内なら投げに切り替わる。
 const THROW_INPUT_FRAMES := 2
@@ -140,7 +146,7 @@ var actionable := false
 ## 崩しボタンを押してから何フレームたったか(0 ならこのフレームに押した)。投げ抜けの判定に使う。
 var throw_press_age := 99
 ## 弱・中を押してから何フレームたったか(投げの同時押しの判定に使う)
-var _press_age := {"light": 99, "medium": 99}
+var _press_age := {"light": 99, "medium": 99, "special": 99, "system2": 99}
 ## ステップの2回入力の判定
 var _prev_dir := 0
 var _tap_dir := 0
@@ -197,7 +203,7 @@ func reset(start_position: Vector2, start_facing: int) -> void:
 	knockdown_pending = false
 	_buffer.clear()
 	throw_press_age = 99
-	_press_age = {"light": 99, "medium": 99}
+	_press_age = {"light": 99, "medium": 99, "special": 99, "system2": 99}
 	_prev_dir = 0
 	_tap_timer = 0
 	_step_request = 0
@@ -300,6 +306,17 @@ func tick(delta: float) -> void:
 func _update_ground() -> void:
 	var dir := _input_dir()
 	var down := _input_down()
+	if _buffered("super"):
+		_consume("super")
+		var sup := _resolve_super(null)
+		if sup != "":
+			_start_super(sup)
+			return
+		# ゲージが足りなければ普通の必殺技
+		var fallback := _resolve_special()
+		if fallback != "":
+			_start_attack(fallback)
+			return
 	if _buffered("special"):
 		var special := _resolve_special()
 		if special != "":
@@ -374,8 +391,22 @@ func _update_attack() -> void:
 		_consume("throw")
 		_start_attack("throw")
 		return
+	# 必殺技が出始めたところでシステム2も押されたら、超必殺技に切り替える
+	if _buffered("super") and state_frame <= THROW_INPUT_FRAMES and current_attack.begins_with("special"):
+		var sup0 := _resolve_super(null)
+		if sup0 != "":
+			_consume("super")
+			_start_super(sup0)
+			return
 	if cancel_window > 0:
 		cancel_window -= 1
+		if _buffered("super"):
+			var sup := _resolve_super(m)
+			if sup != "":
+				_consume("super")
+				_cancel_flash = 10
+				_start_super(sup)
+				return
 		if m.cancelable and _buffered("special"):
 			var special := _resolve_special()
 			if special != "":
@@ -411,6 +442,36 @@ func _stand_medium_name() -> String:
 	if opponent != null and character.has_move("stand_medium_close") 			and absf(opponent.position.x - position.x) <= CLOSE_MEDIUM_RANGE:
 		return "stand_medium_close"
 	return "stand_medium"
+
+
+## 必殺技+システム2(+方向)から出す超必殺技を決める。出せなければ "" を返す。
+## from は今出している技(キャンセルで出すとき)。キャンセル元が超必殺技の super_cancel_from に合うか調べる。
+func _resolve_super(from: MoveData) -> String:
+	var move_name := "super"
+	if _input_dir() == facing and character.has_move("super_forward"):
+		move_name = "super_forward"
+	if not character.has_move(move_name):
+		return ""
+	var m := character.get_move(move_name)
+	if meter < m.meter_cost * METER_BAR:
+		return ""
+	if m.projectile and projectile_active:
+		return ""
+	if from != null:
+		var from_special := current_attack.begins_with("special")
+		if current_attack.begins_with("super"):
+			return ""
+		if m.super_cancel_from == 0 and (from_special or not from.cancelable):
+			return ""
+		if m.super_cancel_from == 1 and not from_special:
+			return ""
+	return move_name
+
+
+func _start_super(move_name: String) -> void:
+	add_meter(-character.get_move(move_name).meter_cost * METER_BAR)
+	_start_attack(move_name)
+	super_started.emit(self)
 
 
 func _start_parry() -> void:
@@ -460,19 +521,31 @@ func _buffer_frames() -> int:
 
 ## 弱と中が THROW_INPUT_FRAMES 以内に押されたら、投げのボタンが押されたことにする。
 ## このときは弱・中の先行入力を消す(弱や中が出ないように)。
+## 超必殺技(必殺技+システム2)も同じ仕組みで、"super" が押されたことにする。
 func _update_throw_input() -> void:
-	for b: String in ["light", "medium"]:
+	for b: String in _press_age.keys():
 		_press_age[b] = 0 if _just_pressed(b) else mini(_press_age[b] + 1, 99)
-	var l: int = _press_age["light"]
-	var m: int = _press_age["medium"]
-	if (l == 0 and m < THROW_INPUT_FRAMES) or (m == 0 and l < THROW_INPUT_FRAMES):
+	if _pair_pressed("light", "medium"):
 		throw_press_age = 0
 		_buffer["throw"] = _buffer_frames() + 1
 		_buffer.erase("light")
 		_buffer.erase("medium")
-		_press_age = {"light": 99, "medium": 99}
+		_press_age["light"] = 99
+		_press_age["medium"] = 99
 	else:
 		throw_press_age = mini(throw_press_age + 1, 99)
+	if _pair_pressed("special", "system2"):
+		_buffer["super"] = _buffer_frames() + 1
+		_buffer.erase("special")
+		_press_age["special"] = 99
+		_press_age["system2"] = 99
+
+
+## 2つ目のボタンが押されたフレームで、もう片方が THROW_INPUT_FRAMES 以内に押されていたか
+func _pair_pressed(a: String, b: String) -> bool:
+	var x: int = _press_age[a]
+	var y: int = _press_age[b]
+	return (x == 0 and y < THROW_INPUT_FRAMES) or (y == 0 and x < THROW_INPUT_FRAMES)
 
 
 ## 同じ方向を2回入れたらステップの入力にする(動けるようになる INPUT_BUFFER 前まで受け付ける)

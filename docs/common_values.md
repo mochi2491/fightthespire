@@ -58,6 +58,14 @@
 | ガードブレイクされたときののけぞり | 60F | `Fighter.GUARD_CRUSH_STUN` |
 | ガードブレイクした攻撃のダメージ | 0 | `Fighter.take_hit()` |
 
+## 超必殺技(仮)
+
+| 項目 | 値 | 場所 |
+|---|---|---|
+| 入力 | 必殺技+システム2(同時押しの猶予 2F) | `Fighter.THROW_INPUT_FRAMES` |
+| 出したときの暗転 | 30F | `Fighter.SUPER_FREEZE` |
+| 使うゲージ | 1本版 1本 / 3本版 3本 | 技ごとの `MoveData.meter_cost` |
+
 ## 当身(仮)
 
 | 項目 | 値 | 場所 |

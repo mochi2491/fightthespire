@@ -116,8 +116,8 @@ var _throw_attacker: Fighter = null
 var _throw_defender: Fighter = null
 var _throw_data: MoveData = null
 var _throw_frames := 0
-## 当身で打撃を取ったときの暗転の残りフレーム(暗転中は弾とタイマーが止まる)
-var parry_freeze := 0
+## 暗転(当身で打撃を取ったとき・超必殺技を出したとき)の残りフレーム。暗転中は弾とタイマーが止まる
+var screen_freeze := 0
 ## このフレームの当たり判定の前に、硬直中だったか(相打ちで先に当たった側の状態が変わる前に取っておく)
 var _in_recovery := {}
 var frame_advantage := 0
@@ -134,6 +134,7 @@ func _ready() -> void:
 		f.projectile_fired.connect(_on_projectile_fired)
 		f.knocked_down.connect(_on_knocked_down)
 		f.guard_crushed.connect(_on_guard_crushed)
+		f.super_started.connect(_on_super_started)
 	hud.main = self
 	set_p2_cpu(false)
 	_start_round()
@@ -184,7 +185,7 @@ func _physics_process(delta: float) -> void:
 			if phase_frame >= 90:
 				_set_phase(Phase.FIGHT)
 		Phase.FIGHT:
-			_time_frames += 1 if parry_freeze == 0 else 0
+			_time_frames += 1 if screen_freeze == 0 else 0
 			if _time_frames >= 60:
 				_time_frames = 0
 				time_left -= 1
@@ -208,11 +209,11 @@ func _physics_process(delta: float) -> void:
 			f.cpu.update(projectiles)
 	p1.tick(delta)
 	p2.tick(delta)
-	if parry_freeze == 0:
+	if screen_freeze == 0:
 		for proj in projectiles:
 			proj.tick(delta)
 	else:
-		parry_freeze -= 1
+		screen_freeze -= 1
 		queue_redraw()
 	_resolve_push()
 	if phase == Phase.FIGHT:
@@ -250,7 +251,7 @@ func set_p2_cpu(enabled: bool) -> void:
 func _start_round() -> void:
 	_clear_projectiles()
 	_clear_throw()
-	parry_freeze = 0
+	screen_freeze = 0
 	combo_hits = [0, 0]
 	combo_damage = [0, 0]
 	combo_timer = [0, 0]
@@ -339,7 +340,7 @@ func _parry(attacker: Fighter, defender: Fighter) -> void:
 	defender.on_parry()
 	attacker.apply_stop(Fighter.PARRY_FREEZE)
 	defender.apply_stop(Fighter.PARRY_FREEZE)
-	parry_freeze = Fighter.PARRY_FREEZE
+	screen_freeze = Fighter.PARRY_FREEZE
 	_show_feedback("PARRY", defender, Color(0.6, 1.0, 1.0))
 	shake_screen(SCREEN_SHAKE_BLOCK, 6)
 	queue_redraw()
@@ -583,6 +584,14 @@ func _shake_for_contact(stop: int, blocked: bool, data: MoveData) -> void:
 		shake_screen(stop * SCREEN_SHAKE_HIT_PER_STOP, stop + 6)
 
 
+## 超必殺技の暗転: 両者を止め、背景を暗くする(暗転中に押したボタンは先行入力として残る)
+func _on_super_started(fighter: Fighter) -> void:
+	screen_freeze = maxi(screen_freeze, Fighter.SUPER_FREEZE)
+	fighter.apply_stop(Fighter.SUPER_FREEZE)
+	fighter.opponent.apply_stop(Fighter.SUPER_FREEZE)
+	queue_redraw()
+
+
 func _on_guard_crushed(fighter: Fighter) -> void:
 	_show_feedback("GUARD BREAK", fighter, Color(1.0, 0.45, 0.3))
 	shake_screen(SCREEN_SHAKE_DOWN, 16)
@@ -641,8 +650,8 @@ func _draw() -> void:
 	draw_rect(Rect2(-m, GROUND_Y * 0.55, 1280 + m * 2, GROUND_Y * 0.45), Color(0.22, 0.2, 0.32))
 	draw_rect(Rect2(-m, GROUND_Y, 1280 + m * 2, 720 - GROUND_Y + m), Color(0.32, 0.27, 0.24))
 	draw_line(Vector2(-m, GROUND_Y), Vector2(1280 + m, GROUND_Y), Color(0.55, 0.48, 0.4), 3.0)
-	# 当身の暗転(背景だけ暗くする。キャラは子ノードなので上に描かれる)
-	if parry_freeze > 0:
+	# 暗転(背景だけ暗くする。キャラは子ノードなので上に描かれる)
+	if screen_freeze > 0:
 		draw_rect(Rect2(-m, -m, 1280 + m * 2, 720 + m * 2), Color(0, 0, 0, 0.6))
 
 
@@ -669,7 +678,7 @@ func set_training(enabled: bool) -> void:
 func reset_training_positions() -> void:
 	_clear_projectiles()
 	_clear_throw()
-	parry_freeze = 0
+	screen_freeze = 0
 	combo_hits = [0, 0]
 	combo_damage = [0, 0]
 	combo_timer = [0, 0]
@@ -720,6 +729,9 @@ func _update_training() -> void:
 			if _refill_count[i] >= TRAINING_REFILL_FRAMES and f.health < f.max_health:
 				f.health = f.max_health
 				f.health_changed.emit(f.health, f.max_health)
+			# トレーニング中はゲージも満タンに戻す(超必殺技を練習できるように)
+			if _refill_count[i] >= TRAINING_REFILL_FRAMES:
+				f.meter = Fighter.METER_BAR * Fighter.METER_BARS
 		else:
 			_refill_count[i] = 0
 

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CharacterData" load_steps=19 format=3]
+[gd_resource type="Resource" script_class="CharacterData" load_steps=21 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/move_data.gd" id="1_hs388"]
 [ext_resource type="Script" path="res://scripts/data/character_data.gd" id="2_mux80"]
@@ -438,6 +438,66 @@ projectile_size = Vector2(44, 32)
 projectile_offset = Vector2(70, -110)
 air_hit_label = ""
 
+[sub_resource type="Resource" id="Resource_sp1pj"]
+script = ExtResource("1_hs388")
+startup = 8
+active = 1
+recovery = 32
+damage = 200
+hitstun = 30
+blockstun = 18
+knockback = 300.0
+hitstop = 12
+blockstop = 8
+guard = "mid"
+strength = 3
+guard_damage = -1
+knockdown = true
+cancelable = false
+ground_only = false
+hitbox_offset = Vector2(45, -110)
+hitbox_size = Vector2(30, 30)
+advance_speed = 0.0
+air_invuln_start = 0
+air_invuln_end = 0
+projectile = true
+projectile_speed = 900.0
+projectile_size = Vector2(80, 60)
+projectile_offset = Vector2(80, -110)
+meter_cost = 1
+super_cancel_from = 0
+air_hit_label = ""
+
+[sub_resource type="Resource" id="Resource_sp3aa"]
+script = ExtResource("1_hs388")
+startup = 4
+active = 10
+recovery = 45
+damage = 350
+hitstun = 30
+blockstun = 20
+knockback = 300.0
+hitstop = 16
+blockstop = 10
+guard = "mid"
+strength = 3
+guard_damage = -1
+knockdown = true
+cancelable = false
+ground_only = false
+hitbox_offset = Vector2(55, -190)
+hitbox_size = Vector2(110, 250)
+advance_speed = 0.0
+air_invuln_start = 1
+air_invuln_end = 14
+projectile = false
+projectile_speed = 520.0
+projectile_size = Vector2(44, 32)
+projectile_offset = Vector2(80, -110)
+meter_cost = 3
+super_cancel_from = 1
+air_hit_label = "ANTI-AIR"
+
 [resource]
 script = ExtResource("2_mux80")
 display_name = "対空キャラ(仮)"
@@ -460,6 +520,8 @@ moves = {
 "stand_light_2": SubResource("Resource_lc2a1"),
 "stand_light_3": SubResource("Resource_lc3b2"),
 "stand_medium_close": SubResource("Resource_mcl5c"),
+"super": SubResource("Resource_sp1pj"),
+"super_forward": SubResource("Resource_sp3aa"),
 "stand_heavy": SubResource("Resource_2fmul"),
 "stand_light": SubResource("Resource_mw8nc"),
 "stand_medium": SubResource("Resource_hs388")
