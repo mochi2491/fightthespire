@@ -16,10 +16,23 @@ extends Resource
 ## 技名 -> MoveData。技名の一覧は MoveData の説明を参照。
 @export var moves: Dictionary = {}
 
+## 崩し(guard_break)のフレームは共通システムなので全キャラ共通。
+## キャラの .tres に書いた startup / active / recovery は使わず、この値で上書きする。
+## (全体フレーム = 発生 + 持続 + 硬直 = 39F)
+## ダメージやのけぞり・ダウンなど、当てた後の状況はキャラごとに .tres で変える。
+const BREAK_STARTUP := 12
+const BREAK_ACTIVE := 2
+const BREAK_RECOVERY := 25
+
 
 func has_move(move_name: String) -> bool:
 	return moves.has(move_name) and moves[move_name] != null
 
 
 func get_move(move_name: String) -> MoveData:
-	return moves.get(move_name) as MoveData
+	var m := moves.get(move_name) as MoveData
+	if m != null and move_name == "guard_break":
+		m.startup = BREAK_STARTUP
+		m.active = BREAK_ACTIVE
+		m.recovery = BREAK_RECOVERY
+	return m
