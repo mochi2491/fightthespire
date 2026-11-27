@@ -25,9 +25,7 @@ const HURTBOX := Rect2(-30, -182, 60, 182)
 const CROUCH_HURTBOX := Rect2(-32, -112, 64, 112)
 ## 押し合い判定の幅
 const PUSH_WIDTH := 60.0
-## ダウン: 倒れている時間と起き上がりにかかる時間。
-## 起き上がりの最後の1フレームだけは無敵が切れて攻撃が当たる(ガードはできる)。
-## 起き上がりに攻撃を重ねる「起き攻め」を成立させるため。
+## ダウン: 倒れている時間と起き上がりにかかる時間(どちらも無敵)
 const DOWN_FRAMES := 40
 const WAKEUP_FRAMES := 16
 ## ダウン攻撃で浮く高さ(初速)
@@ -393,7 +391,7 @@ func is_blocking(guard := "mid") -> bool:
 		return false
 	if not is_on_ground():
 		return false
-	if not state in [State.IDLE, State.WALK, State.CROUCH, State.BLOCKSTUN] and not is_wakeup_last_frame():
+	if not state in [State.IDLE, State.WALK, State.CROUCH, State.BLOCKSTUN]:
 		return false
 	if _input_dir() != -facing:
 		return false
@@ -412,11 +410,6 @@ func is_hitbox_active() -> bool:
 	if m == null or m.projectile:
 		return false
 	return state_frame > m.startup and state_frame <= m.startup + m.active
-
-
-## 起き上がりの最後のフレームか(無敵が切れていて、ガードはできる)
-func is_wakeup_last_frame() -> bool:
-	return state == State.WAKEUP and state_frame >= WAKEUP_FRAMES - 1
 
 
 ## 今、空中攻撃に対して無敵か(対空技の出始めなど)
@@ -450,13 +443,9 @@ func _local_hurtbox() -> Rect2:
 ## 崩し(ground_only)は空中・踏み込み中・のけぞり中・ガード硬直中の相手には当たらない。
 ## from_air は攻撃した側が空中にいるか(空中攻撃への無敵の判定に使う)。
 func can_be_hit_by(move: MoveData, from_air := false) -> bool:
-	# KO・ダウン中は無敵。起き上がり中も、最後のフレーム以外は無敵
-	if state == State.KO or state == State.DOWN:
+	# KO・ダウン中・起き上がり中は無敵
+	if state == State.KO or state == State.DOWN or state == State.WAKEUP:
 		return false
-	if state == State.WAKEUP:
-		# 崩しは起き上がりに重ねても当たらない(重ねられると対処のしようがないため)
-		if not is_wakeup_last_frame() or move.ground_only:
-			return false
 	if from_air and is_air_invulnerable():
 		return false
 	if move.ground_only:
@@ -549,8 +538,7 @@ func _draw() -> void:
 		var t := float(state_frame) / WAKEUP_FRAMES
 		var h := lerpf(40.0, 90.0, t)
 		var w := lerpf(110.0, 64.0, t)
-		var blink := posmod(state_frame, 4) < 2 and not is_wakeup_last_frame()
-		var c := Color(col, 0.55 if blink else 0.9)
+		var c := Color(col, 0.55 if posmod(state_frame, 4) < 2 else 0.9)
 		draw_rect(Rect2(-w / 2.0, -h, w, h), c)
 		draw_circle(Vector2(lerpf(-facing * 70.0, 0.0, t), -h - 20.0 * t), 22, c)
 		return
