@@ -116,6 +116,8 @@ var _throw_attacker: Fighter = null
 var _throw_defender: Fighter = null
 var _throw_data: MoveData = null
 var _throw_frames := 0
+## 当身で打撃を取ったときの暗転の残りフレーム(暗転中は弾とタイマーが止まる)
+var parry_freeze := 0
 var frame_advantage := 0
 
 
@@ -180,7 +182,7 @@ func _physics_process(delta: float) -> void:
 			if phase_frame >= 90:
 				_set_phase(Phase.FIGHT)
 		Phase.FIGHT:
-			_time_frames += 1
+			_time_frames += 1 if parry_freeze == 0 else 0
 			if _time_frames >= 60:
 				_time_frames = 0
 				time_left -= 1
@@ -204,8 +206,12 @@ func _physics_process(delta: float) -> void:
 			f.cpu.update(projectiles)
 	p1.tick(delta)
 	p2.tick(delta)
-	for proj in projectiles:
-		proj.tick(delta)
+	if parry_freeze == 0:
+		for proj in projectiles:
+			proj.tick(delta)
+	else:
+		parry_freeze -= 1
+		queue_redraw()
 	_resolve_push()
 	if phase == Phase.FIGHT:
 		_check_hits()
@@ -242,6 +248,7 @@ func set_p2_cpu(enabled: bool) -> void:
 func _start_round() -> void:
 	_clear_projectiles()
 	_clear_throw()
+	parry_freeze = 0
 	combo_hits = [0, 0]
 	combo_damage = [0, 0]
 	combo_timer = [0, 0]
@@ -286,6 +293,13 @@ func _check_hits() -> void:
 	# 相打ちでは先に適用した側の攻撃データが消えるので、両方先に取っておく
 	var data_p1: MoveData = p1.get_attack_data() if hit_p2 else null
 	var data_p2: MoveData = p2.get_attack_data() if hit_p1 else null
+	# 当身: 取ったら攻撃は当たらない(相打ちの強さより先に判定する)
+	if hit_p2 and _can_parry(p2, p1, data_p1):
+		_parry(p1, p2)
+		hit_p2 = false
+	if hit_p1 and _can_parry(p1, p2, data_p2):
+		_parry(p2, p1)
+		hit_p1 = false
 	if hit_p2 and hit_p1:
 		if data_p1.strength > data_p2.strength:
 			hit_p1 = false
@@ -307,6 +321,25 @@ func _check_hits() -> void:
 	_check_projectile_hits()
 	if not training and (p1.health == 0 or p2.health == 0):
 		_end_round(false)
+
+
+## 当身で取れるか: 取れる時間内で、投げ(ガード不能)でも空中攻撃でもない
+func _can_parry(defender: Fighter, attacker: Fighter, data: MoveData) -> bool:
+	return defender.is_parrying() and data.guard != "unblockable" and attacker.is_on_ground()
+
+
+## 当身で打撃を取った: 攻撃側の技は当たらなかったことになり(キャンセルもできない)、暗転する。
+## 取った側はガード硬直なしで動け、暗転中に押したボタンは暗転明けに出る。
+func _parry(attacker: Fighter, defender: Fighter) -> void:
+	attacker.attack_has_hit = true
+	attacker.cancel_window = 0
+	defender.on_parry()
+	attacker.apply_stop(Fighter.PARRY_FREEZE)
+	defender.apply_stop(Fighter.PARRY_FREEZE)
+	parry_freeze = Fighter.PARRY_FREEZE
+	_show_feedback("PARRY", defender, Color(0.6, 1.0, 1.0))
+	shake_screen(SCREEN_SHAKE_BLOCK, 6)
+	queue_redraw()
 
 
 func _connect(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
@@ -453,6 +486,12 @@ func _check_projectile_hits() -> void:
 		if a.is_queued_for_deletion():
 			continue
 		var target := a.shooter.opponent
+		# 当身で飛び道具を取ったら弾が消える(暗転はしない)
+		if target.is_parrying() and a.get_hitbox().intersects(target.get_hurtbox()):
+			target.on_parry()
+			_show_feedback("PARRY", target, Color(0.6, 1.0, 1.0))
+			a.queue_free()
+			continue
 		if a.get_hitbox().intersects(target.get_hurtbox()) and target.can_be_hit_by(a.move):
 			var was_stunned := target.state == Fighter.State.HITSTUN
 			var hp_before := target.health
@@ -589,6 +628,9 @@ func _draw() -> void:
 	draw_rect(Rect2(-m, GROUND_Y * 0.55, 1280 + m * 2, GROUND_Y * 0.45), Color(0.22, 0.2, 0.32))
 	draw_rect(Rect2(-m, GROUND_Y, 1280 + m * 2, 720 - GROUND_Y + m), Color(0.32, 0.27, 0.24))
 	draw_line(Vector2(-m, GROUND_Y), Vector2(1280 + m, GROUND_Y), Color(0.55, 0.48, 0.4), 3.0)
+	# 当身の暗転(背景だけ暗くする。キャラは子ノードなので上に描かれる)
+	if parry_freeze > 0:
+		draw_rect(Rect2(-m, -m, 1280 + m * 2, 720 + m * 2), Color(0, 0, 0, 0.6))
 
 
 # --- トレーニングモード ---
@@ -614,6 +656,7 @@ func set_training(enabled: bool) -> void:
 func reset_training_positions() -> void:
 	_clear_projectiles()
 	_clear_throw()
+	parry_freeze = 0
 	combo_hits = [0, 0]
 	combo_damage = [0, 0]
 	combo_timer = [0, 0]

@@ -13,7 +13,7 @@ signal knocked_down(fighter: Fighter)
 ## ガードブレイクされた瞬間に発行
 signal guard_crushed(fighter: Fighter)
 
-enum State {IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO, DOWN, WAKEUP, PREJUMP, GRABBED, TECH, DASH, BACKSTEP}
+enum State {IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KO, DOWN, WAKEUP, PREJUMP, GRABBED, TECH, DASH, BACKSTEP, PARRY}
 
 # --- 全キャラ共通の値 ---
 const GRAVITY := 2600.0
@@ -44,7 +44,14 @@ const CANCEL_WINDOW := 14
 ## 方向(しゃがみ技か、どの必殺技か)は、押したときではなく技が出るときのレバーで決まる。
 const INPUT_BUFFER := 5
 ## 先行入力を受け付けるボタン
-const BUFFERED_BUTTONS := ["light", "medium", "heavy", "special"]
+const BUFFERED_BUTTONS := ["light", "medium", "heavy", "special", "system1"]
+## 当身(システム1。全キャラ共通、ゲージは使わない)。発生 1F(押したフレームから取れる)で PARRY_ACTIVE の間、
+## 地上の打撃(上段・中段・下段)と飛び道具を取る。空中攻撃と投げは取れない。
+## 取ったらすぐ動けるようになる(ガード硬直が無い)。打撃を取ったときは PARRY_FREEZE の間暗転し、
+## その間に押したボタンは先行入力として残る。空振りすると PARRY_RECOVERY の間動けない。
+const PARRY_ACTIVE := 4
+const PARRY_RECOVERY := 20
+const PARRY_FREEZE := 30
 ## 投げは弱と中の同時押し。2つをこのフレーム数以内に押すと投げになる(投げ抜けも同じ)。
 ## 片方が先に出始めても、出始めのこのフレーム数以内なら投げに切り替わる。
 const THROW_INPUT_FRAMES := 2
@@ -239,6 +246,11 @@ func tick(delta: float) -> void:
 				_to_neutral()
 				actionable = true
 				_update_ground()
+		State.PARRY:
+			if state_frame >= PARRY_ACTIVE + PARRY_RECOVERY:
+				_to_neutral()
+				actionable = true
+				_update_ground()
 		State.DASH:
 			if state_frame > DASH_MOVE_FRAMES:
 				velocity.x = 0.0
@@ -297,6 +309,10 @@ func _update_ground() -> void:
 	if _buffered("throw") and character.has_move("throw"):
 		_consume("throw")
 		_start_attack("throw")
+		return
+	if _buffered("system1"):
+		_consume("system1")
+		_start_parry()
 		return
 	if _buffered("light"):
 		_consume("light")
@@ -395,6 +411,24 @@ func _stand_medium_name() -> String:
 	if opponent != null and character.has_move("stand_medium_close") 			and absf(opponent.position.x - position.x) <= CLOSE_MEDIUM_RANGE:
 		return "stand_medium_close"
 	return "stand_medium"
+
+
+func _start_parry() -> void:
+	crouched = false
+	velocity.x = 0.0
+	_set_state(State.PARRY)
+
+
+## 当身で攻撃を取れる状態か(押したフレームから PARRY_ACTIVE の間)
+func is_parrying() -> bool:
+	return state == State.PARRY and state_frame < PARRY_ACTIVE
+
+
+## 当身で攻撃を取った。ガード硬直は無く、次のフレームから動ける
+func on_parry() -> void:
+	crouched = _input_down()
+	_set_state(State.CROUCH if crouched else State.IDLE)
+	queue_redraw()
 
 
 func _start_step(forward: bool) -> void:
@@ -800,6 +834,8 @@ func _draw() -> void:
 			col = body_color.lerp(Color(0.75, 0.3, 1.0), 0.5)
 		State.TECH:
 			col = body_color.lightened(0.5)
+		State.PARRY:
+			col = body_color.lerp(Color(0.6, 1.0, 1.0), 0.6 if is_parrying() else 0.2)
 
 	# 影
 	var ground_local := ground_y - position.y

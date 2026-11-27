@@ -58,6 +58,16 @@
 | ガードブレイクされたときののけぞり | 60F | `Fighter.GUARD_CRUSH_STUN` |
 | ガードブレイクした攻撃のダメージ | 0 | `Fighter.take_hit()` |
 
+## 当身(仮)
+
+| 項目 | 値 | 場所 |
+|---|---|---|
+| 発生 | 1F(押したフレームから取れる) | ― |
+| 取れる時間 | 4F | `Fighter.PARRY_ACTIVE` |
+| 空振りしたときの硬直 | 20F(全体 24F) | `Fighter.PARRY_RECOVERY` |
+| 打撃を取ったときの暗転 | 30F | `Fighter.PARRY_FREEZE` |
+| ゲージ | 使わない | ― |
+
 ## ゲージ(仮)
 
 | 項目 | 値 | 場所 |
