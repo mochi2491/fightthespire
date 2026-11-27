@@ -20,24 +20,29 @@ const SCREEN_SHAKE_DOWN := 9.0
 const SCREEN_SHAKE_KO := 14.0
 
 ## キー配置(physical_keycode なので日本語キーボードでも位置で決まる)
+## 下の段に 弱・中・強、上の段に 崩し・必殺技 を並べる。
 const KEYMAP := {
 	"p1_left": [KEY_A],
 	"p1_right": [KEY_D],
 	"p1_up": [KEY_W],
 	"p1_down": [KEY_S],
 	"p1_light": [KEY_F],
-	"p1_heavy": [KEY_G],
-	"p1_special": [KEY_H],
+	"p1_medium": [KEY_G],
+	"p1_heavy": [KEY_H],
 	"p1_break": [KEY_R],
+	"p1_special": [KEY_T],
 	"p2_left": [KEY_J],
 	"p2_right": [KEY_L],
 	"p2_up": [KEY_I],
 	"p2_down": [KEY_K],
 	"p2_light": [KEY_SEMICOLON, KEY_KP_1],
-	"p2_heavy": [KEY_APOSTROPHE, KEY_KP_2],
+	# 日本語キーボードの「:」。英語キーボードでは「'」の位置。
+	"p2_medium": [KEY_APOSTROPHE, KEY_KP_2],
 	# 日本語キーボードの「]」(Enterの左)。英語キーボードでは「\」の位置。
-	"p2_special": [KEY_BACKSLASH, KEY_KP_3],
+	"p2_heavy": [KEY_BACKSLASH, KEY_KP_3],
 	"p2_break": [KEY_P, KEY_KP_4],
+	# 日本語キーボードの「@」(Pの右)。英語キーボードでは「[」の位置。
+	"p2_special": [KEY_BRACKETLEFT, KEY_KP_5],
 }
 
 @onready var p1: Fighter = $Fighters/P1

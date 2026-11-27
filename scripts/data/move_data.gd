@@ -4,7 +4,8 @@ extends Resource
 ## キャラごとの CharacterData.moves に、技名をキーにして登録する。
 ##
 ## 技名(キー)の一覧:
-##   stand_light / stand_heavy / crouch_light / crouch_heavy / air_light / air_heavy / guard_break
+##   stand_light / stand_medium / stand_heavy / crouch_light / crouch_medium / crouch_heavy
+##   air_light / air_medium / air_heavy / guard_break
 ##   special(必殺技) / special_forward(前+必殺技) / special_down(下+必殺技) / special_back(後ろ+必殺技)
 
 @export_group("Frames")

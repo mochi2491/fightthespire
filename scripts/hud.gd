@@ -74,8 +74,8 @@ func _draw() -> void:
 
 	# 操作説明
 	var hint := Color(1, 1, 1, 0.6)
-	draw_string(font, Vector2(20, 684), "P1: A/D move  W jump  S crouch  F light  G heavy  H special  R break", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
-	draw_string(font, Vector2(660, 684), "P2: J/L move  I jump  K crouch  ; light  : heavy  ] special  P break", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
+	draw_string(font, Vector2(20, 684), "P1: A/D move  W jump  S crouch  F light  G medium  H heavy  R break  T special", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
+	draw_string(font, Vector2(660, 684), "P2: J/L move  I jump  K crouch  ; light  : medium  ] heavy  P break  @ special", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
 	draw_string(font, Vector2(20, 708), "Special + fwd: thrust / + down: anti-air   Back = block   F1: hitboxes   F2: P2 CPU   F3: training   Esc: quit", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hint)
 
 

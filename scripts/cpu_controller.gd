@@ -229,7 +229,10 @@ func _neutral(opp: Fighter, dist: float) -> void:
 		else:
 			_set_plan("wait", 10, 25)
 	elif dist > CLOSE_RANGE:
-		if r < 0.45:
+		if dist < 160.0 and r < 0.25:
+			# 中攻撃が届く間合いなら牽制する
+			_attack("stand_medium" if _rng.randf() < 0.5 else "crouch_medium")
+		elif r < 0.45:
 			_set_plan("walk_fwd", 10, 25)
 		elif r < 0.6:
 			_jump(me.facing)
@@ -290,6 +293,8 @@ func _attack(attack_name: String) -> void:
 	match attack_name:
 		"stand_light", "crouch_light":
 			_press("light")
+		"stand_medium", "crouch_medium":
+			_press("medium")
 		"stand_heavy", "crouch_heavy":
 			_press("heavy")
 		"guard_break":
