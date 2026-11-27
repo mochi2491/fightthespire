@@ -25,7 +25,8 @@ const HURTBOX := Rect2(-30, -182, 60, 182)
 const CROUCH_HURTBOX := Rect2(-32, -112, 64, 112)
 ## 押し合い判定の幅
 const PUSH_WIDTH := 60.0
-## ダウン: 倒れている時間と起き上がりにかかる時間(どちらも無敵)
+## ダウン: 倒れている時間と起き上がりにかかる時間(どちらも無敵)。
+## 起き上がりが終わったフレームから、当たるようになると同時に動ける。
 const DOWN_FRAMES := 40
 const WAKEUP_FRAMES := 16
 ## ダウン攻撃で浮く高さ(初速)
@@ -152,7 +153,11 @@ func tick(delta: float) -> void:
 				_set_state(State.WAKEUP)
 		State.WAKEUP:
 			if state_frame >= WAKEUP_FRAMES:
+				# 起き上がりが終わったフレームから動ける(無敵が切れるのと同時)。
+				# 動けないのに当たるフレームがあると、そこに崩しを重ねられて確定してしまう。
 				_to_neutral()
+				actionable = true
+				_update_ground()
 	_apply_physics(delta)
 	if state == State.IDLE or state == State.WALK or state == State.CROUCH:
 		_face_opponent()
