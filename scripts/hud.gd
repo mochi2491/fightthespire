@@ -75,7 +75,9 @@ func _draw() -> void:
 	if main.feedback_timer > 0:
 		var a := clampf(main.feedback_timer / 15.0, 0.0, 1.0)
 		var rise: float = (main.FEEDBACK_FRAMES - main.feedback_timer) * 0.6
-		var pos: Vector2 = main.feedback_position - Vector2(200, rise)
+		# ステージ上の位置を画面上の位置に直す(カメラのゆれは無視する)
+		var screen_pos: Vector2 = main.get_viewport().get_canvas_transform() * main.feedback_position
+		var pos: Vector2 = screen_pos - Vector2(200, rise)
 		var c: Color = main.feedback_color
 		draw_string_outline(font, pos, main.feedback_text, HORIZONTAL_ALIGNMENT_CENTER, 400, 40, 8, Color(0, 0, 0, a))
 		draw_string(font, pos, main.feedback_text, HORIZONTAL_ALIGNMENT_CENTER, 400, 40, Color(c, a))

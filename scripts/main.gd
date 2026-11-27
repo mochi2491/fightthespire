@@ -3,8 +3,19 @@ extends Node2D
 
 enum Phase { INTRO, FIGHT, ROUND_END, MATCH_END }
 
-const STAGE_LEFT := 60.0
-const STAGE_RIGHT := 1220.0
+## ステージ: キャラの中心が動ける範囲(幅 1300)。画面より広いので、カメラが2人を追う
+const STAGE_LEFT := -10.0
+const STAGE_RIGHT := 1290.0
+## ステージの端の壁から、背景を描く端までの余白
+const STAGE_EDGE := 40.0
+## カメラ: 固定ズーム(キャラを大きく見せる)。横だけ2人の真ん中を追い、縦は動かない
+const CAMERA_ZOOM := 1.25
+const VIEW_WIDTH := 1280.0 / CAMERA_ZOOM
+const VIEW_HEIGHT := 720.0 / CAMERA_ZOOM
+## カメラの縦の位置(地面が画面の下の方に来るように)
+const CAMERA_Y := GROUND_Y + 76.0 - VIEW_HEIGHT / 2.0
+## 画面の端から、キャラの中心が近づける距離。2人はこれ以上離れられない(画面端が壁になる)
+const SCREEN_MARGIN := 40.0
 const GROUND_Y := 600.0
 const START_X := [440.0, 840.0]
 const ROUND_TIME := 99
@@ -138,6 +149,7 @@ var frame_advantage := 0
 
 
 func _ready() -> void:
+	camera.zoom = Vector2(CAMERA_ZOOM, CAMERA_ZOOM)
 	_setup_input()
 	p1.opponent = p2
 	p2.opponent = p1
@@ -231,6 +243,7 @@ func _physics_process(delta: float) -> void:
 		screen_freeze -= 1
 		queue_redraw()
 	_resolve_push()
+	_update_camera()
 	if phase == Phase.FIGHT:
 		_check_hits()
 	_cleanup_projectiles()
@@ -284,6 +297,7 @@ func _start_round() -> void:
 			f.cpu.reset()
 	time_left = ROUND_TIME
 	_time_frames = 0
+	_update_camera()
 	_set_phase(Phase.INTRO)
 
 
@@ -584,7 +598,9 @@ func _on_projectile_fired(shooter: Fighter, spawn_position: Vector2, direction: 
 ## 画面外に出た弾・消えた弾をリストから外す
 func _cleanup_projectiles() -> void:
 	for proj: Projectile in projectiles.duplicate():
-		var out := proj.position.x < STAGE_LEFT - 80.0 or proj.position.x > STAGE_RIGHT + 80.0
+		# 画面の外に出たら消える
+		var view := view_rect()
+		var out := proj.position.x < view.position.x - 80.0 or proj.position.x > view.end.x + 80.0
 		if out and not proj.is_queued_for_deletion():
 			proj.queue_free()
 		if proj.is_queued_for_deletion():
@@ -687,18 +703,43 @@ func _resolve_push() -> void:
 			p1.position.x -= dir * fix
 
 
+# --- カメラ ---
+
+## 2人の真ん中を映す(ステージの外は映さない)。2人は画面の外には出られない
+func _update_camera() -> void:
+	var half := VIEW_WIDTH / 2.0
+	var mid := (p1.position.x + p2.position.x) / 2.0
+	var cam_x := clampf(mid, STAGE_LEFT - STAGE_EDGE + half, STAGE_RIGHT + STAGE_EDGE - half)
+	camera.position = Vector2(cam_x, CAMERA_Y)
+	for f: Fighter in [p1, p2]:
+		f.position.x = clampf(f.position.x, cam_x - half + SCREEN_MARGIN, cam_x + half - SCREEN_MARGIN)
+
+
+## 今カメラに映っている範囲(ステージ上の座標)
+func view_rect() -> Rect2:
+	return Rect2(camera.position - Vector2(VIEW_WIDTH, VIEW_HEIGHT) / 2.0, Vector2(VIEW_WIDTH, VIEW_HEIGHT))
+
+
 # --- 背景(仮) ---
 
 func _draw() -> void:
 	# 画面がゆれても端が見えないよう、画面より少し大きく描く
 	var m := 40.0
-	draw_rect(Rect2(-m, -m, 1280 + m * 2, GROUND_Y + m), Color(0.16, 0.18, 0.28))
-	draw_rect(Rect2(-m, GROUND_Y * 0.55, 1280 + m * 2, GROUND_Y * 0.45), Color(0.22, 0.2, 0.32))
-	draw_rect(Rect2(-m, GROUND_Y, 1280 + m * 2, 720 - GROUND_Y + m), Color(0.32, 0.27, 0.24))
-	draw_line(Vector2(-m, GROUND_Y), Vector2(1280 + m, GROUND_Y), Color(0.55, 0.48, 0.4), 3.0)
+	var left := STAGE_LEFT - STAGE_EDGE - m
+	var width := STAGE_RIGHT - STAGE_LEFT + (STAGE_EDGE + m) * 2.0
+	draw_rect(Rect2(left, -m, width, GROUND_Y + m), Color(0.16, 0.18, 0.28))
+	draw_rect(Rect2(left, GROUND_Y * 0.55, width, GROUND_Y * 0.45), Color(0.22, 0.2, 0.32))
+	draw_rect(Rect2(left, GROUND_Y, width, 720 - GROUND_Y + m), Color(0.32, 0.27, 0.24))
+	draw_line(Vector2(left, GROUND_Y), Vector2(left + width, GROUND_Y), Color(0.55, 0.48, 0.4), 3.0)
+	# 横に流れているのが分かるよう、背景に目印の柱を立てる。ステージの端は壁
+	for i in range(0, 14):
+		var x := STAGE_LEFT + i * 100.0
+		draw_rect(Rect2(x - 4, GROUND_Y * 0.55, 8, GROUND_Y * 0.45), Color(0.27, 0.25, 0.38))
+	for wall_x: float in [STAGE_LEFT - STAGE_EDGE, STAGE_RIGHT + STAGE_EDGE]:
+		draw_rect(Rect2(wall_x - 12, 0, 24, GROUND_Y), Color(0.12, 0.11, 0.16))
 	# 暗転(背景だけ暗くする。キャラは子ノードなので上に描かれる)
 	if screen_freeze > 0:
-		draw_rect(Rect2(-m, -m, 1280 + m * 2, 720 + m * 2), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(left, -m, width, 720 + m * 2), Color(0, 0, 0, 0.6))
 
 
 # --- トレーニングモード ---
@@ -746,6 +787,7 @@ func reset_training_positions() -> void:
 		f.input_enabled = true
 		if f.cpu:
 			f.cpu.reset()
+	_update_camera()
 
 
 ## ダミーの設定を 2P に反映する

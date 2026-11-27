@@ -124,7 +124,9 @@
 |---|---|---|
 | ラウンドの時間 | 99 秒 | `main.gd` の `ROUND_TIME` |
 | 勝ちに必要なラウンド数 | 2 | `main.gd` の `WINS_NEEDED` |
-| ステージの端(キャラの中心が動ける範囲) | x = 60 〜 1220 | `main.gd` の `STAGE_LEFT` / `STAGE_RIGHT` |
+| ステージの広さ(キャラの中心が動ける範囲) | x = -10 〜 1290(幅 1300。画面より広い) | `main.gd` の `STAGE_LEFT` / `STAGE_RIGHT` |
+| カメラのズーム | 1.25 倍(固定。映る範囲は幅 1024) | `main.gd` の `CAMERA_ZOOM` |
+| 2人が離れられる距離 | 944 まで(画面端が壁になる) | `main.gd` の `SCREEN_MARGIN` |
 | 開始位置 | x = 440 / 840(400 離れる) | `main.gd` の `START_X` |
 | 飛び道具 | 画面に1発まで | `Fighter.projectile_active` |
 
