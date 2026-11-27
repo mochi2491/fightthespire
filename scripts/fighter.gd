@@ -32,8 +32,12 @@ const WAKEUP_FRAMES := 16
 const KNOCKDOWN_LAUNCH := -450.0
 ## 必殺技キャンセル: 攻撃が当たってから(ガードされてから)キャンセルできるフレーム数
 const CANCEL_WINDOW := 14
-## 必殺技ボタンの先行入力を受け付けるフレーム数(ヒットストップ中の入力も拾う)
-const SPECIAL_BUFFER := 8
+## 先行入力の猶予(フレーム)。動けるようになる 5F 前までに押したボタンは、動けた瞬間に技が出る。
+## 必殺技キャンセルも同じ猶予で受け付ける。ヒットストップ中は猶予が減らない。
+## 方向(しゃがみ技か、どの必殺技か)は、押したときではなく技が出るときのレバーで決まる。
+const INPUT_BUFFER := 5
+## 先行入力を受け付けるボタン
+const BUFFERED_BUTTONS := ["light", "heavy", "special"]
 
 ## F1キーで当たり判定を表示する
 static var show_hitboxes := false
@@ -74,7 +78,8 @@ var no_ko := false
 ## このフレームに地上で自由に動けたか(有利フレームの計測に使う)
 var actionable := false
 
-var _special_buffer := 0
+## ボタン名 -> 先行入力の残りフレーム
+var _buffer := {}
 var _cancel_flash := 0
 
 var ground_y := 600.0
@@ -105,7 +110,7 @@ func reset(start_position: Vector2, start_facing: int) -> void:
 	crouched = false
 	cancel_window = 0
 	knockdown_pending = false
-	_special_buffer = 0
+	_buffer.clear()
 	_cancel_flash = 0
 	input_enabled = false
 	_set_state(State.IDLE)
@@ -115,8 +120,10 @@ func reset(start_position: Vector2, start_facing: int) -> void:
 
 func tick(delta: float) -> void:
 	actionable = false
-	if _just_pressed("special"):
-		_special_buffer = SPECIAL_BUFFER
+	for button: String in BUFFERED_BUTTONS:
+		if _just_pressed(button):
+			# 押したフレームを含めて INPUT_BUFFER 先のフレームまで有効(このフレームの終わりに1減る)
+			_buffer[button] = INPUT_BUFFER + 1
 	if hitstop > 0:
 		hitstop -= 1
 		if hitstop == 0:
@@ -149,8 +156,10 @@ func tick(delta: float) -> void:
 	_apply_physics(delta)
 	if state == State.IDLE or state == State.WALK or state == State.CROUCH:
 		_face_opponent()
-	if _special_buffer > 0:
-		_special_buffer -= 1
+	for button: String in _buffer.keys():
+		_buffer[button] -= 1
+		if _buffer[button] <= 0:
+			_buffer.erase(button)
 	if _cancel_flash > 0:
 		_cancel_flash -= 1
 	queue_redraw()
@@ -161,18 +170,21 @@ func tick(delta: float) -> void:
 func _update_ground() -> void:
 	var dir := _input_dir()
 	var down := _input_down()
-	if _just_pressed("special"):
+	if _buffered("special"):
 		var special := _resolve_special()
 		if special != "":
+			_consume("special")
 			_start_attack(special)
 			return
 	if _just_pressed("break") and character.has_move("guard_break"):
 		_start_attack("guard_break")
 		return
-	if _just_pressed("light"):
+	if _buffered("light"):
+		_consume("light")
 		_start_attack("crouch_light" if down else "stand_light")
 		return
-	if _just_pressed("heavy"):
+	if _buffered("heavy"):
+		_consume("heavy")
 		_start_attack("crouch_heavy" if down else "stand_heavy")
 		return
 	if _input_up():
@@ -198,9 +210,11 @@ func _update_ground() -> void:
 
 
 func _update_air() -> void:
-	if _just_pressed("light"):
+	if _buffered("light"):
+		_consume("light")
 		_start_attack("air_light")
-	elif _just_pressed("heavy"):
+	elif _buffered("heavy"):
+		_consume("heavy")
 		_start_attack("air_heavy")
 
 
@@ -208,10 +222,10 @@ func _update_attack() -> void:
 	var m := current_move()
 	if cancel_window > 0:
 		cancel_window -= 1
-		if m.cancelable and _special_buffer > 0:
+		if m.cancelable and _buffered("special"):
 			var special := _resolve_special()
 			if special != "":
-				_special_buffer = 0
+				_consume("special")
 				_cancel_flash = 10
 				_start_attack(special)
 				return
@@ -336,6 +350,16 @@ func _input_up() -> bool:
 	if cpu:
 		return cpu.up
 	return Input.is_action_pressed(_prefix + "up")
+
+
+## 先行入力の猶予内に押されているか
+func _buffered(button: String) -> bool:
+	return _buffer.has(button)
+
+
+## 技を出したら先行入力を使い切る(同じ1回の入力で2回技が出ないように)
+func _consume(button: String) -> void:
+	_buffer.erase(button)
 
 
 func _just_pressed(action: String) -> bool:
