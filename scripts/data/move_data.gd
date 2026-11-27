@@ -11,11 +11,12 @@ extends Resource
 
 @export_group("Frames")
 ## throw の startup / active / recovery と hitbox_offset / hitbox_size は全キャラ共通(CharacterData.THROW_*)で、ここの値は使わない。
-## 発生までのフレーム数
+## 発生: 技を出したフレームを 1F 目と数えて、何 F 目に攻撃判定が出るか。
+## (一般的な格闘ゲームと同じ数え方。+4F 有利なら発生 4F の技がつながる)
 @export var startup := 4
 ## 攻撃判定が出ているフレーム数
 @export var active := 3
-## 判定が消えてから動けるようになるまでのフレーム数
+## 判定が消えてから動けるようになるまでのフレーム数(全体フレーム = 発生 + 持続 + 硬直 - 1)
 @export var recovery := 9
 
 @export_group("On Hit / Block")
@@ -72,8 +73,22 @@ extends Resource
 @export var air_hit_label := ""
 
 
+## 全体フレーム(発生のフレームは持続の1F目でもあるので 1 引く)
 func total_frames() -> int:
-	return startup + active + recovery
+	return startup + active + recovery - 1
+
+
+## 攻撃判定が出る最初と最後の state_frame(技を出したフレームが 0)
+func first_active_frame() -> int:
+	return startup - 1
+
+
+func last_active_frame() -> int:
+	return startup + active - 2
+
+
+func is_active_at(frame: int) -> bool:
+	return frame >= first_active_frame() and frame <= last_active_frame()
 
 
 ## ガードされたときに削るガード耐久値

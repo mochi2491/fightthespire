@@ -343,14 +343,17 @@ func _update_attack() -> void:
 			return
 	# 突進技: 発生〜判定持続の間は前に進む
 	if m.advance_speed != 0.0 and is_on_ground():
-		velocity.x = facing * m.advance_speed if state_frame <= m.startup + m.active else 0.0
-	if m.projectile and state_frame == m.startup + 1:
+		velocity.x = facing * m.advance_speed if state_frame <= m.last_active_frame() else 0.0
+	if m.projectile and state_frame == maxi(m.first_active_frame(), 1):
 		var spawn := position + Vector2(m.projectile_offset.x * facing, m.projectile_offset.y)
 		projectile_fired.emit(self, spawn, facing, m)
 	if state_frame >= m.total_frames():
 		current_attack = ""
 		if is_on_ground():
+			# 硬直が終わったフレームから動ける(のけぞりや起き上がりと同じ)
 			_to_neutral()
+			actionable = true
+			_update_ground()
 		else:
 			_set_state(State.JUMP)
 
@@ -574,7 +577,7 @@ func is_hitbox_active() -> bool:
 	var m := current_move()
 	if m == null or m.projectile:
 		return false
-	return state_frame > m.startup and state_frame <= m.startup + m.active
+	return m.is_active_at(state_frame)
 
 
 ## 今、空中攻撃に対して無敵か(対空技の出始めなど)
@@ -792,9 +795,9 @@ func _draw() -> void:
 		var hb := _local_hitbox(m)
 		var far := m.hitbox_offset.x + m.hitbox_size.x / 2.0
 		var extent := 0.3
-		if state_frame > m.startup + m.active:
+		if state_frame > m.last_active_frame():
 			extent = 0.6
-		elif state_frame > m.startup:
+		elif state_frame >= m.first_active_frame():
 			extent = 1.0
 		var reach := 20.0 + (far - 20.0) * extent
 		var arm := Rect2(Vector2(minf(0.0, facing * reach), hb.position.y), Vector2(reach, hb.size.y))
@@ -802,12 +805,12 @@ func _draw() -> void:
 		# 崩しは手を紫に光らせて見分けやすくする
 		if current_attack == "throw":
 			var hand_x := facing * reach
-			var glow := 0.5 if state_frame <= m.startup else 1.0
+			var glow := 0.5 if state_frame < m.first_active_frame() else 1.0
 			draw_circle(Vector2(hand_x, m.hitbox_offset.y), 16.0, Color(0.75, 0.3, 1.0, 0.45 * glow))
 			draw_circle(Vector2(hand_x, m.hitbox_offset.y), 9.0, Color(0.9, 0.6, 1.0, glow))
 		# 飛び道具の溜め
-		if m.projectile and state_frame <= m.startup:
-			var t := float(state_frame) / m.startup
+		if m.projectile and state_frame < m.first_active_frame():
+			var t := float(state_frame) / maxi(m.first_active_frame(), 1)
 			draw_circle(Vector2(facing * reach, m.hitbox_offset.y), 6.0 + 12.0 * t, Color(body_color.lightened(0.5), 0.8))
 
 	# 必殺技キャンセルの発光

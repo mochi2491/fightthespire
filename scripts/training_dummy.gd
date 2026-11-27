@@ -66,7 +66,7 @@ func _threatened(projectiles: Array) -> bool:
 	var opp := me.opponent
 	var m := opp.current_move()
 	if opp.state == Fighter.State.ATTACK and m != null and not m.projectile:
-		if opp.state_frame >= m.startup - 1 and opp.state_frame <= m.startup + m.active:
+		if opp.state_frame >= m.first_active_frame() - 1 and opp.state_frame <= m.last_active_frame():
 			return true
 	for p: Projectile in projectiles:
 		if not is_instance_valid(p) or p.shooter == me:
