@@ -199,6 +199,8 @@ func _react_to_jump(seen: Dictionary, opp: Fighter, dist: float) -> bool:
 				_press("special")
 				_plan = ""
 		elif opp.velocity.y > 0.0 and height < 210.0 and dist < 150.0:
+			# 通常技の対空は 2強
+			down = true
 			_press("heavy")
 			_plan = ""
 		return true
@@ -257,7 +259,8 @@ func _neutral(opp: Fighter, dist: float) -> void:
 		elif r < 0.4:
 			_attack("crouch_light")
 		elif r < 0.52:
-			_attack("crouch_heavy")
+			# 近距離版が出る
+			_attack("stand_medium")
 		elif r < 0.66 and dist < 90.0:
 			_attack("throw")
 		elif r < 0.85:
