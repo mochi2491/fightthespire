@@ -505,9 +505,11 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 	var damage := _scaled_damage(attacker, data, was_stunned, reaction)
 	# 当たった場所(攻撃判定と食らい判定の重なりの中心)は、ノックバックで動く前に取っておく
 	var contact := _contact_point(attacker.get_hitbox(), defender.get_hurtbox())
-	# 空中攻撃は、めくったときも攻撃した側から離れる向きに飛ばす(向きではなく位置で決める)
+	# めくり: ノックバックは攻撃した側(飛び越えた先)へ引き寄せる向き。攻撃した側の向きと同じになる
+	var crossed := _is_cross_up(attacker, defender)
 	var hit_dir := attacker.facing
-	if attacker.attacks_from_air() and absf(defender.position.x - attacker.position.x) > 1.0:
+	# 空中の相手に空中攻撃を当てたときは、攻撃した側から離れる向きに飛ばす
+	if was_airborne and attacker.attacks_from_air() and absf(defender.position.x - attacker.position.x) > 1.0:
 		hit_dir = 1 if defender.position.x > attacker.position.x else -1
 	var blocked := defender.take_hit(data, hit_dir, damage)
 	if not _is_throw(data):
@@ -523,6 +525,10 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 			_show_punish(defender)
 		elif was_airborne and data.air_hit_label != "":
 			_show_feedback(data.air_hit_label, defender, Color(1.0, 0.85, 0.3))
+	# めくりの表示(コンボの2発目以降と、PUNISH・GUARD BREAK が出たときは出さない)
+	var punished: bool = not blocked and _in_recovery.get(defender, false)
+	if crossed and not was_stunned and not punished and screen_freeze == 0:
+		_show_feedback("CROSS UP", defender, Color(1.0, 0.6, 0.95))
 	var stop: int = data.blockstop if blocked else data.hitstop
 	attacker.apply_stop(stop)
 	defender.apply_stop(stop, BLOCK_SHAKE if blocked else HIT_SHAKE)
@@ -570,6 +576,13 @@ func _gain_meter(attacker: Fighter, defender: Fighter, data: MoveData, blocked: 
 ## 相手の硬直中に攻撃を当てた(反撃した)ことを表示する
 func _show_punish(defender: Fighter) -> void:
 	_show_feedback("PUNISH", defender, Color(1.0, 0.5, 0.2))
+
+
+## めくり: 空中攻撃が、地上の相手を飛び越えて裏から当たった(攻撃した側の向きの後ろに相手がいる)
+func _is_cross_up(attacker: Fighter, defender: Fighter) -> bool:
+	if not attacker.attacks_from_air() or not defender.is_on_ground():
+		return false
+	return (defender.position.x - attacker.position.x) * attacker.facing < -1.0
 
 
 ## 当たった場所: 攻撃判定と食らい判定の重なりの中心
