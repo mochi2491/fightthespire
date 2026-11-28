@@ -11,6 +11,9 @@ extends Resource
 ##   強版はそれぞれの後ろに _heavy(システム2で出す。例: special_forward_heavy)。無ければ弱版が出る
 ##   super(超必殺技: 必殺技+システム2) / super_forward(前+必殺技+システム2)
 
+## punish_reaction の値
+enum PunishReaction { NONE, CRUMPLE, LAUNCH, BLOWBACK }
+
 @export_group("Frames")
 ## throw の startup / active / recovery と hitbox_offset / hitbox_size は全キャラ共通(CharacterData.THROW_*)で、ここの値は使わない。
 ## 発生: 技を出したフレームを 1F 目と数えて、何 F 目に攻撃判定が出るか。
@@ -86,6 +89,22 @@ extends Resource
 @export var meter_cost := 0
 ## 超必殺技をキャンセルで出せる技。Normal: 必殺技キャンセルできる通常技から / Special: 必殺技から
 @export_enum("Normal", "Special") var super_cancel_from := 0
+
+@export_group("Punish")
+## パニッシュ(相手の硬直中に当てた)ときの特別なやられ。None なら普段と同じ。
+## Crumple: 膝から崩れ、punish_stun の間追撃でき、そのあとダウン(地上の相手だけ。空中の相手には普段と同じ)
+## Launch: punish_launch の速さで打ち上げ、着地でダウン / Blowback: 横に大きく吹き飛ばしてダウン
+@export_enum("None", "Crumple", "Launch", "Blowback") var punish_reaction: int = 0
+## Crumple で崩れ落ちるまでの時間(フレーム)
+@export var punish_stun := 50
+## Launch で打ち上げる速さ(上向き)
+@export var punish_launch := 1000.0
+## パニッシュのときのノックバック(横の速さ)。-1 なら技のノックバックと同じ(Blowback なら 2 倍)
+@export var punish_knockback := -1.0
+## パニッシュのときに足すダメージ
+@export var punish_damage := 0
+## パニッシュのときに足すヒットストップ(フレーム)
+@export var punish_hitstop := 0
 
 @export_group("Feedback")
 ## 空中の相手に当たったときに表示する文字(例: ANTI-AIR)。空なら表示しない。

@@ -501,8 +501,9 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 	var was_stunned := defender.state == Fighter.State.HITSTUN
 	var was_airborne := not defender.is_on_ground()
 	var hp_before := defender.health
-	var reaction: bool = _in_recovery.get(defender, false) or (was_airborne and not attacker.attacks_from_air())
-	var damage := _scaled_damage(attacker, data, was_stunned, reaction)
+	var punish: bool = _in_recovery.get(defender, false)
+	var reaction: bool = punish or (was_airborne and not attacker.attacks_from_air())
+	var damage := _scaled_damage(attacker, data, was_stunned, reaction) + (data.punish_damage if punish else 0)
 	# 当たった場所(攻撃判定と食らい判定の重なりの中心)は、ノックバックで動く前に取っておく
 	var contact := _contact_point(attacker.get_hitbox(), defender.get_hurtbox())
 	# めくり: ノックバックは攻撃した側(飛び越えた先)へ引き寄せる向き。攻撃した側の向きと同じになる
@@ -511,7 +512,7 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 	# 空中の相手に空中攻撃を当てたときは、攻撃した側から離れる向きに飛ばす
 	if was_airborne and attacker.attacks_from_air() and absf(defender.position.x - attacker.position.x) > 1.0:
 		hit_dir = 1 if defender.position.x > attacker.position.x else -1
-	var blocked := defender.take_hit(data, hit_dir, damage)
+	var blocked := defender.take_hit(data, hit_dir, damage, punish)
 	if not _is_throw(data):
 		hit_effects.spawn(contact, data.strength, hit_dir, blocked)
 	_play_contact_se(data, blocked)
@@ -521,15 +522,16 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 	_fa_blocked = blocked
 	if not blocked:
 		_register_hit(attacker, was_stunned, hp_before - defender.health)
-		if _in_recovery.get(defender, false):
-			_show_punish(defender)
+		if punish:
+			_show_punish(defender, data)
 		elif was_airborne and data.air_hit_label != "":
 			_show_feedback(data.air_hit_label, defender, Color(1.0, 0.85, 0.3))
 	# めくりの表示(コンボの2発目以降と、PUNISH・GUARD BREAK が出たときは出さない)
-	var punished: bool = not blocked and _in_recovery.get(defender, false)
-	if crossed and not was_stunned and not punished and screen_freeze == 0:
+	if crossed and not was_stunned and (blocked or not punish) and screen_freeze == 0:
 		_show_feedback("CROSS UP", defender, Color(1.0, 0.6, 0.95))
 	var stop: int = data.blockstop if blocked else data.hitstop
+	if punish and not blocked:
+		stop += data.punish_hitstop
 	attacker.apply_stop(stop)
 	defender.apply_stop(stop, BLOCK_SHAKE if blocked else HIT_SHAKE)
 	_shake_for_contact(stop, blocked, data)
@@ -574,8 +576,17 @@ func _gain_meter(attacker: Fighter, defender: Fighter, data: MoveData, blocked: 
 
 
 ## 相手の硬直中に攻撃を当てた(反撃した)ことを表示する
-func _show_punish(defender: Fighter) -> void:
-	_show_feedback("PUNISH", defender, Color(1.0, 0.5, 0.2))
+## 特別なやられになったら、その名前も出す。move は当てた技
+func _show_punish(defender: Fighter, move: MoveData) -> void:
+	var text := "PUNISH"
+	if defender.state != Fighter.State.KO:
+		if defender.crumple_frames > 0:
+			text = "PUNISH  CRUMPLE"
+		elif move.punish_reaction == MoveData.PunishReaction.LAUNCH:
+			text = "PUNISH  LAUNCH"
+		elif move.punish_reaction == MoveData.PunishReaction.BLOWBACK:
+			text = "PUNISH  BLOWBACK"
+	_show_feedback(text, defender, Color(1.0, 0.5, 0.2))
 
 
 ## めくり: 空中攻撃が、地上の相手を飛び越えて裏から当たった(攻撃した側の向きの後ろに相手がいる)
@@ -667,9 +678,9 @@ func _check_projectile_hits() -> void:
 			var hp_before := target.health
 			_start_frame_count(a.shooter, target, a.move)
 			var reaction := punish or (not target.is_on_ground() and a.shooter.is_on_ground())
-			var damage := _scaled_damage(a.shooter, a.move, was_stunned, reaction)
+			var damage := _scaled_damage(a.shooter, a.move, was_stunned, reaction) + (a.move.punish_damage if punish else 0)
 			var contact := _contact_point(a.get_hitbox(), target.get_hurtbox())
-			var blocked := target.take_hit(a.move, a.direction, damage)
+			var blocked := target.take_hit(a.move, a.direction, damage, punish)
 			hit_effects.spawn(contact, a.move.strength, a.direction, blocked)
 			_play_contact_se(a.move, blocked)
 			target.corner_push = false
@@ -678,9 +689,11 @@ func _check_projectile_hits() -> void:
 			if not blocked:
 				_register_hit(a.shooter, was_stunned, hp_before - target.health)
 				if punish:
-					_show_punish(target)
+					_show_punish(target, a.move)
 			# 撃った側は止めず、食らった側だけ止める
 			var stop: int = a.move.blockstop if blocked else a.move.hitstop
+			if punish and not blocked:
+				stop += a.move.punish_hitstop
 			target.apply_stop(stop, BLOCK_SHAKE if blocked else HIT_SHAKE)
 			_shake_for_contact(stop, blocked, a.move)
 			a.queue_free()

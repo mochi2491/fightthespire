@@ -141,6 +141,8 @@ var attack_has_hit := false
 var crouched := false
 ## 着地したらダウンする(ダウン攻撃や空中で食らったとき)
 var knockdown_pending := false
+## 膝崩れ(パニッシュの特別なやられ)の長さ。0 なら膝崩れではない。のけぞりが終わるとダウンする
+var crumple_frames := 0
 var stun_frames := 0
 ## 残りのヒットストップ/ガードストップ(0になるまで動かない)
 var hitstop := 0
@@ -222,6 +224,7 @@ func reset(start_position: Vector2, start_facing: int) -> void:
 	crouched = false
 	cancel_window = 0
 	knockdown_pending = false
+	crumple_frames = 0
 	_buffer.clear()
 	throw_press_age = 99
 	_press_age = {"light": 99, "medium": 99, "special": 99, "system2": 99}
@@ -268,7 +271,14 @@ func tick(delta: float) -> void:
 			_update_attack()
 		State.HITSTUN, State.BLOCKSTUN, State.TECH:
 			stun_frames -= 1
-			if stun_frames <= 0 and is_on_ground() and not knockdown_pending:
+			if stun_frames <= 0 and crumple_frames > 0:
+				# 膝崩れが終わったら、その場に倒れてダウン
+				crumple_frames = 0
+				crouched = false
+				velocity.x = 0.0
+				_set_state(State.DOWN)
+				knocked_down.emit(self)
+			elif stun_frames <= 0 and is_on_ground() and not knockdown_pending:
 				# 硬直が終わったフレームから動ける(起き上がりと同じ)
 				_to_neutral()
 				actionable = true
@@ -888,6 +898,10 @@ func get_hurtbox() -> Rect2:
 
 
 func _local_hurtbox() -> Rect2:
+	# 膝崩れでは、見た目と一緒に低くなっていく
+	if crumple_frames > 0 and state == State.HITSTUN:
+		var top := lerpf(HURTBOX.position.y, CROUCH_HURTBOX.position.y, _crumple_ratio())
+		return Rect2(HURTBOX.position.x, top, HURTBOX.size.x, -top)
 	return CROUCH_HURTBOX if crouched else HURTBOX
 
 
@@ -962,7 +976,8 @@ func throw_tech(push_dir: int) -> void:
 
 
 ## 攻撃を受ける。ガードしたら true を返す。damage はコンボ補正をかけたダメージ(-1 なら技のダメージ)。
-func take_hit(move: MoveData, from_dir: int, damage := -1) -> bool:
+## punish ならパニッシュ(硬直中に食らった)で、技に設定された特別なやられになる。
+func take_hit(move: MoveData, from_dir: int, damage := -1, punish := false) -> bool:
 	if state == State.KO:
 		return false
 	var crushed := false
@@ -982,6 +997,7 @@ func take_hit(move: MoveData, from_dir: int, damage := -1) -> bool:
 		queue_redraw()
 		return true
 	_jumping = false
+	crumple_frames = 0
 	# ガードブレイクした攻撃はダメージ無し(のけぞりだけ)
 	if not crushed:
 		health = maxi(health - (move.damage if damage < 0 else damage), 0)
@@ -1009,10 +1025,43 @@ func take_hit(move: MoveData, from_dir: int, damage := -1) -> bool:
 			knockdown_pending = true
 			crouched = false
 			velocity.y = KNOCKDOWN_LAUNCH
+		if punish:
+			_apply_punish_reaction(move, from_dir)
 	if crushed:
 		guard_crushed.emit(self)
 	queue_redraw()
 	return false
+
+
+## パニッシュの特別なやられ(MoveData の Punish の設定)。普段のやられを上書きする
+func _apply_punish_reaction(move: MoveData, from_dir: int) -> void:
+	if move.punish_knockback >= 0.0:
+		velocity.x = from_dir * move.punish_knockback
+	match move.punish_reaction:
+		MoveData.PunishReaction.CRUMPLE:
+			if is_on_ground():
+				crouched = false
+				knockdown_pending = false
+				velocity.y = 0.0
+				stun_frames = move.punish_stun
+				crumple_frames = move.punish_stun
+		MoveData.PunishReaction.LAUNCH:
+			crouched = false
+			knockdown_pending = true
+			velocity.y = -move.punish_launch
+		MoveData.PunishReaction.BLOWBACK:
+			crouched = false
+			knockdown_pending = true
+			velocity.y = KNOCKDOWN_LAUNCH
+			if move.punish_knockback < 0.0:
+				velocity.x = from_dir * move.knockback * 2.0
+
+
+## 膝崩れの進み具合(0 = 立っている、1 = 崩れ切った)
+func _crumple_ratio() -> float:
+	if crumple_frames <= 0 or state != State.HITSTUN:
+		return 0.0
+	return clampf(1.0 - float(stun_frames) / crumple_frames, 0.0, 1.0)
 
 
 ## 地上を突進している(前に進む必殺技・超必殺技で、飛び上がらない技の、攻撃判定が終わるまで)。
@@ -1136,6 +1185,9 @@ func _draw() -> void:
 		body = Rect2(-32, -90, 64, 90)
 	elif state == State.PREJUMP:
 		body = Rect2(-34, -118, 68, 118)
+	elif crumple_frames > 0 and state == State.HITSTUN:
+		var h := lerpf(140.0, 70.0, _crumple_ratio())
+		body = Rect2(-30, -h, 60, h)
 	draw_rect(body, col)
 	draw_circle(Vector2(0, body.position.y - 20), 22, col)
 	draw_circle(Vector2(10 * facing, body.position.y - 24), 4, Color.BLACK)
