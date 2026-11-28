@@ -994,6 +994,54 @@ func take_hit(move: MoveData, from_dir: int, damage := -1) -> bool:
 	return false
 
 
+## 地上を突進している(前に進む技で、飛び上がらない技の、攻撃判定が終わるまで)
+func _is_rushing() -> bool:
+	if state != State.ATTACK:
+		return false
+	var m := current_move()
+	return m != null and m.advance_speed > 0.0 and m.rise_velocity <= 0.0 and state_frame <= m.last_active_frame() and is_on_ground()
+
+
+## 突進の見た目: 前傾した体、前に突き出した肩、後ろの残像と風の線
+func _draw_rush(col: Color) -> void:
+	var m := current_move()
+	var f := float(facing)
+	# 出始めは低く構え、判定が出ると一番前に倒れ込む
+	var lean := 0.6 if state_frame < m.first_active_frame() else 1.0
+	var top_x := f * 34.0 * lean
+	var body_pts := PackedVector2Array([
+		Vector2(-30, 0), Vector2(30, 0),
+		Vector2(30 + top_x, -118), Vector2(-30 + top_x, -118),
+	])
+	# 残像(後ろに3つ、だんだん薄く)
+	for k in range(3, 0, -1):
+		var back := -f * (26.0 * k)
+		var ghost := PackedVector2Array()
+		for pt in body_pts:
+			ghost.append(pt + Vector2(back, 0))
+		draw_colored_polygon(ghost, Color(body_color, 0.14 * (4 - k) / 3.0))
+	# 風の線
+	for i in 4:
+		var y := -24.0 - i * 26.0
+		var length := 50.0 + 18.0 * ((state_frame + i * 3) % 4)
+		var x0 := -f * (40.0 + 12.0 * (i % 2))
+		draw_line(Vector2(x0, y), Vector2(x0 - f * length, y), Color(1, 1, 1, 0.45), 3.0)
+	# 体と頭(頭は前に下げる)
+	draw_colored_polygon(body_pts, col)
+	var head := Vector2(top_x + f * 4.0, -142)
+	draw_circle(head, 22, col)
+	draw_circle(head + Vector2(10 * f, -4), 4, Color.BLACK)
+	# 前に突き出した肩(攻撃判定の高さ)
+	var hb := _local_hitbox(m)
+	var shoulder_len := (24.0 if state_frame < m.first_active_frame() else 44.0)
+	var front := f * (30.0 + top_x * f * 0.6)
+	var shoulder := Rect2(Vector2(minf(front, front + f * shoulder_len), hb.position.y), Vector2(shoulder_len, hb.size.y))
+	draw_rect(shoulder, col.darkened(0.25))
+	if state_frame >= m.first_active_frame():
+		# 当たる部分を光らせる
+		draw_rect(shoulder.grow(3), Color(1.0, 0.9, 0.5, 0.7), false, 3.0)
+
+
 func _local_hitbox(m: MoveData) -> Rect2:
 	var center := Vector2(m.hitbox_offset.x * facing, m.hitbox_offset.y)
 	return Rect2(center - m.hitbox_size / 2.0, m.hitbox_size)
@@ -1050,6 +1098,15 @@ func _draw() -> void:
 		for k in 2:
 			var offset := trail * (24.0 + 22.0 * k)
 			draw_rect(Rect2(offset - 30, -140, 60, 140), Color(body_color, 0.28 * fade / (k + 1)))
+
+	# 突進技: 前に倒れ込んだ姿勢で肩からぶつかる。後ろに残像と風の線を出す
+	if _is_rushing():
+		_draw_rush(col)
+		if show_hitboxes:
+			draw_rect(_local_hurtbox(), Color(0, 1, 0, 0.8), false, 2.0)
+			if is_hitbox_active():
+				draw_rect(_local_hitbox(current_move()), Color(1, 0, 0, 0.9), false, 2.0)
+		return
 
 	# 体と頭(踏み込み中は少し縮む)
 	var body := Rect2(-30, -140, 60, 140)
