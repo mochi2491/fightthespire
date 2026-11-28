@@ -506,8 +506,8 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 	# 当たった場所(攻撃判定と食らい判定の重なりの中心)は、ノックバックで動く前に取っておく
 	var contact := _contact_point(attacker.get_hitbox(), defender.get_hurtbox())
 	var blocked := defender.take_hit(data, attacker.facing, damage)
-	if not blocked and not _is_throw(data):
-		hit_effects.spawn(contact, data.strength, attacker.facing)
+	if not _is_throw(data):
+		hit_effects.spawn(contact, data.strength, attacker.facing, blocked)
 	_play_contact_se(data, blocked)
 	_gain_meter(attacker, defender, data, blocked, hp_before - defender.health)
 	# 画面端で下がれない分は攻撃した側が下がる(飛び道具では下がらない)
@@ -653,8 +653,7 @@ func _check_projectile_hits() -> void:
 			var damage := _scaled_damage(a.shooter, a.move, was_stunned, reaction)
 			var contact := _contact_point(a.get_hitbox(), target.get_hurtbox())
 			var blocked := target.take_hit(a.move, a.direction, damage)
-			if not blocked:
-				hit_effects.spawn(contact, a.move.strength, a.direction)
+			hit_effects.spawn(contact, a.move.strength, a.direction, blocked)
 			_play_contact_se(a.move, blocked)
 			target.corner_push = false
 			_gain_meter(a.shooter, target, a.move, blocked, hp_before - target.health)
