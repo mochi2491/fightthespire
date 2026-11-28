@@ -78,6 +78,8 @@ var _reacted_jump := false
 var _reacted_projectiles := {}
 ## 自分の攻撃(attack_serial)ごとに、追撃・キャンセルの判断を済ませたか
 var _followup_serial := -1
+## 2弱を2弱でキャンセルした回数(今の連打で)
+var _rapid_count := 0
 ## 技を出したときのレバー(キャンセルで出す必殺技の方向は技が出るまで押し続ける)
 var _hold_dir := 0
 var _hold_down := false
@@ -108,6 +110,7 @@ func reset() -> void:
 	_reacted_attack = -1
 	_reacted_jump = false
 	_reacted_projectiles.clear()
+	_rapid_count = 0
 	_followup_serial = -1
 	_hold_serial = -1
 	_tech_decided = false
@@ -141,6 +144,8 @@ func update(projectiles: Array) -> void:
 
 	match me.state:
 		Fighter.State.ATTACK:
+			if me.current_attack != "crouch_light":
+				_rapid_count = 0
 			_while_attacking(opp)
 			return
 		Fighter.State.GRABBED:
@@ -229,6 +234,20 @@ func _while_attacking(opp: Fighter) -> void:
 					_cancel_special(1)
 				else:
 					_press("light")
+		"crouch_light":
+			# 2弱を刻んで確認する。当たっていたら 1〜2 回刻んでから必殺技、ガードされたら半分は1回だけ刻む
+			if confirmed and _rapid_count >= 1 + _rng.randi() % 2:
+				_rapid_count = 0
+				if not _try_cancel_super(false):
+					_cancel_special(1)
+			elif (hit and _rapid_count < 3) or (not hit and _rapid_count == 0 and _rng.randf() < 0.5):
+				_rapid_count += 1
+				_hold_dir = 0
+				_hold_down = true
+				_hold_serial = me.attack_serial + 1
+				dir = 0
+				down = true
+				_press("light")
 		"crouch_medium", "stand_medium_close", "stand_heavy":
 			if confirmed:
 				if not _try_cancel_super(false):

@@ -65,6 +65,8 @@ const THROW_INPUT_FRAMES := 2
 const CLOSE_MEDIUM_RANGE := 100.0
 ## 5弱の追撃: ヒットかガードしたあと(必殺技キャンセルと同じ受付時間)に弱を押すと次の段が出る
 const LIGHT_CHAIN := {"stand_light": "stand_light_2", "stand_light_2": "stand_light_3"}
+## 当たるかガードされたあと、下を押したまま弱を押すと同じ技でキャンセルできる技(2弱の連打)
+const RAPID_CANCEL := ["crouch_light"]
 ## 投げに切り替えられる技(弱・中の通常技の出始め)
 const THROW_CONVERTIBLE := ["stand_light", "crouch_light", "stand_medium", "stand_medium_close", "crouch_medium"]
 ## ステップ(全キャラ共通): 同じ方向を DASH_TAP_WINDOW 以内に2回入れる。前なら前ステップ、後ろならバックステップ。
@@ -420,6 +422,11 @@ func _update_attack() -> void:
 		if next != "" and _buffered("light") and character.has_move(next):
 			_consume("light")
 			_start_attack(next)
+			return
+		# 2弱の連打
+		if current_attack in RAPID_CANCEL and _buffered("light") and _input_down():
+			_consume("light")
+			_start_attack(current_attack)
 			return
 	# 突進技: 発生〜判定持続の間は前に進む
 	if m.advance_speed != 0.0 and is_on_ground():
