@@ -288,6 +288,8 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_2fmul"]
 script = ExtResource("1_hs388")
+punish_reaction = 1
+punish_stun = 70
 starter_scale = 100
 startup = 10
 active = 4
