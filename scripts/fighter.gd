@@ -67,6 +67,8 @@ const CLOSE_MEDIUM_RANGE := 100.0
 const LIGHT_CHAIN := {"stand_light": "stand_light_2", "stand_light_2": "stand_light_3"}
 ## 当たるかガードされたあと、下を押したまま弱を押すと同じ技でキャンセルできる技(2弱の連打)
 const RAPID_CANCEL := ["crouch_light"]
+## 連打で出せる回数(最初の1発を含む)
+const RAPID_CANCEL_MAX := 3
 ## 投げに切り替えられる技(弱・中の通常技の出始め)
 const THROW_CONVERTIBLE := ["stand_light", "crouch_light", "stand_medium", "stand_medium_close", "crouch_medium"]
 ## ステップ(全キャラ共通): 同じ方向を DASH_TAP_WINDOW 以内に2回入れる。前なら前ステップ、後ろならバックステップ。
@@ -140,6 +142,8 @@ var opponent: Fighter
 var projectile_active := false
 ## CPU が操作するときに設定する(null ならキーボード入力)
 var cpu: CpuController = null
+## 今の連打(2弱の連打)で何発目か
+var _rapid_count := 0
 ## 攻撃を出すたびに増える番号(CPU が「同じ攻撃に二度反応しない」ために使う)
 var attack_serial := 0
 ## 0より大きい間は必殺技キャンセルできる(on_attack_contact で開く)
@@ -424,9 +428,11 @@ func _update_attack() -> void:
 			_start_attack(next)
 			return
 		# 2弱の連打
-		if current_attack in RAPID_CANCEL and _buffered("light") and _input_down():
+		if current_attack in RAPID_CANCEL and _rapid_count < RAPID_CANCEL_MAX and _buffered("light") and _input_down():
 			_consume("light")
+			var count := _rapid_count
 			_start_attack(current_attack)
+			_rapid_count = count + 1
 			return
 	# 突進技: 発生〜判定持続の間は前に進む
 	if m.advance_speed != 0.0 and is_on_ground():
@@ -599,6 +605,7 @@ func _start_attack(attack_name: String) -> void:
 		return
 	current_attack = attack_name
 	attack_serial += 1
+	_rapid_count = 1
 	attack_has_hit = false
 	cancel_window = 0
 	crouched = attack_name.begins_with("crouch_")

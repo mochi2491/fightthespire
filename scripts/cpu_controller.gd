@@ -235,12 +235,12 @@ func _while_attacking(opp: Fighter) -> void:
 				else:
 					_press("light")
 		"crouch_light":
-			# 2弱を刻んで確認する。当たっていたら 1〜2 回刻んでから必殺技、ガードされたら半分は1回だけ刻む
+			# 2弱を刻んで確認する(3発まで)。当たっていたら 1〜2 回刻んでから必殺技、ガードされたら半分は1回だけ刻む
 			if confirmed and _rapid_count >= 1 + _rng.randi() % 2:
 				_rapid_count = 0
 				if not _try_cancel_super(false):
 					_cancel_special(1)
-			elif (hit and _rapid_count < 3) or (not hit and _rapid_count == 0 and _rng.randf() < 0.5):
+			elif (hit and _rapid_count < Fighter.RAPID_CANCEL_MAX - 1) or (not hit and _rapid_count == 0 and _rng.randf() < 0.5):
 				_rapid_count += 1
 				_hold_dir = 0
 				_hold_down = true

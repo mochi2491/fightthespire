@@ -32,6 +32,7 @@
 | 前ステップ中に押したボタンの先行入力の猶予 | 8F | `Fighter.DASH_INPUT_BUFFER` |
 | 必殺技キャンセル・5弱の追撃・2弱の連打の受付(当たってから) | 14F | `Fighter.CANCEL_WINDOW` |
 | ステップの2回入力の猶予 | 12F | `Fighter.DASH_TAP_WINDOW` |
+| 2弱の連打で出せる回数(最初の1発を含む) | 3 | `Fighter.RAPID_CANCEL_MAX` |
 | 近距離の5中が出る距離(中心どうし) | 100 以内 | `Fighter.CLOSE_MEDIUM_RANGE` |
 
 ## ステップ(仮)
