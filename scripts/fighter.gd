@@ -1172,13 +1172,12 @@ func _draw() -> void:
 		# めくり判定のある技は、後ろにも足を伸ばす
 		var back := maxf(m.hitbox_size.x / 2.0 - m.hitbox_offset.x, 0.0) * extent
 		var arm := Rect2(Vector2(-back if facing > 0 else -reach, hb.position.y), Vector2(reach + back, hb.size.y))
-		draw_rect(arm, col.darkened(0.25))
-		# 崩しは手を紫に光らせて見分けやすくする
+		# 投げは判定通りの形(判定が出ている間は攻撃判定とぴったり同じ。前後は手前に引いた形)
 		if current_attack == "throw":
-			var hand_x := facing * reach
-			var glow := 0.5 if state_frame < m.first_active_frame() else 1.0
-			draw_circle(Vector2(hand_x, m.hitbox_offset.y), 16.0, Color(0.75, 0.3, 1.0, 0.45 * glow))
-			draw_circle(Vector2(hand_x, m.hitbox_offset.y), 9.0, Color(0.9, 0.6, 1.0, glow))
+			var w := m.hitbox_size.x * extent
+			var near := m.hitbox_offset.x - m.hitbox_size.x / 2.0
+			arm = Rect2(Vector2(near if facing > 0 else -near - w, hb.position.y), Vector2(w, hb.size.y))
+		draw_rect(arm, col.darkened(0.25))
 		# 飛び道具の溜め
 		if m.projectile and state_frame < m.first_active_frame():
 			var t := float(state_frame) / maxi(m.first_active_frame(), 1)
