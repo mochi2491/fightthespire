@@ -994,9 +994,10 @@ func take_hit(move: MoveData, from_dir: int, damage := -1) -> bool:
 	return false
 
 
-## 地上を突進している(前に進む技で、飛び上がらない技の、攻撃判定が終わるまで)
+## 地上を突進している(前に進む必殺技・超必殺技で、飛び上がらない技の、攻撃判定が終わるまで)。
+## 前に進む通常技には突進の見た目を付けない
 func _is_rushing() -> bool:
-	if state != State.ATTACK:
+	if state != State.ATTACK or not (current_attack.begins_with("special") or current_attack.begins_with("super")):
 		return false
 	var m := current_move()
 	return m != null and m.advance_speed > 0.0 and m.rise_velocity <= 0.0 and state_frame <= m.last_active_frame() and is_on_ground()
