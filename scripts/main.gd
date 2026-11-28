@@ -113,7 +113,7 @@ var training := false
 ## 2P(ダミー)の動き。Manual は 2P のキーで操作、CPU は対戦用の CPU。
 const DUMMY_MODES := ["Stand", "Crouch", "Jump", "Manual", "CPU"]
 const DUMMY_MODE_NAMES := ["立ち", "しゃがみ", "ジャンプし続ける", "2Pのキーで操作", "CPU"]
-const DUMMY_GUARD_NAMES := ["しない", "全部ガード", "1発目を食らったらガード"]
+const DUMMY_GUARD_NAMES := ["しない", "全部ガード", "1発目を食らったらガード", "ランダム"]
 const RESET_POSITION_NAMES := ["真ん中", "左の画面端", "右の画面端"]
 var dummy_mode := 0
 var dummy_guard := 0

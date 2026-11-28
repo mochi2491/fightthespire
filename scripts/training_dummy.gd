@@ -6,7 +6,7 @@ extends CpuController
 ## - 録画した入力を再生する(1回だけ / 繰り返し)。
 
 enum Action { STAND, CROUCH, JUMP }
-enum Guard { NONE, ALL, AFTER_HIT }
+enum Guard { NONE, ALL, AFTER_HIT, RANDOM }
 ## ガード後・起き上がりに出す行動。メニューの並び順と同じ
 enum Reversal { NONE, PARRY, STAND_LIGHT, CROUCH_LIGHT, THROW, SPECIAL_FORWARD, SUPER_FORWARD, JUMP, BACKSTEP, RECORDING }
 const REVERSAL_NAMES := ["なし", "当身", "5弱", "2弱", "投げ", "前+必殺技", "3本版超必殺技", "ジャンプ", "バックステップ", "録画を再生"]
@@ -25,6 +25,9 @@ var on_wakeup := Reversal.NONE
 var recording: Array = []
 
 var _after_hit_timer := 0
+## ランダムガード: 攻撃(相手の技 / 飛び道具)ごとに、ガードするかを半々で決めて覚えておく
+const RANDOM_GUARD_CHANCE := 0.5
+var _random_choice := {}
 ## 再生中の位置(-1 なら再生していない)
 var _play_index := -1
 var _play_loop := false
@@ -34,6 +37,7 @@ func reset() -> void:
 	super.reset()
 	_after_hit_timer = 0
 	_play_index = -1
+	_random_choice.clear()
 
 
 func is_playing() -> bool:
@@ -70,7 +74,7 @@ func update(projectiles: Array) -> void:
 	if _try_reversal():
 		return
 
-	if _should_guard() and _threatened(projectiles):
+	if _should_guard() and _threatened(projectiles) and _random_allows(projectiles):
 		dir = -me.facing
 		var opp_move := me.opponent.current_move()
 		if opp_move != null and opp_move.guard == "low":
@@ -160,11 +164,37 @@ func _reversal_frames(kind: Reversal) -> Array:
 
 func _should_guard() -> bool:
 	match guard:
-		Guard.ALL:
+		Guard.ALL, Guard.RANDOM:
 			return true
 		Guard.AFTER_HIT:
 			return _after_hit_timer > 0
 	return false
+
+
+## ランダムガードのとき、今迫っている攻撃をガードすると決めたか(ランダム以外は常に true)。
+## 相手の技は技ごと(attack_serial)、飛び道具は弾ごとに一度だけ決める
+func _random_allows(projectiles: Array) -> bool:
+	if guard != Guard.RANDOM:
+		return true
+	var opp := me.opponent
+	var keys: Array = []
+	if opp.state == Fighter.State.ATTACK:
+		keys.append("m%d" % opp.attack_serial)
+	for p: Projectile in projectiles:
+		if is_instance_valid(p) and p.shooter != me:
+			keys.append("p%d" % p.get_instance_id())
+	if keys.is_empty():
+		# ガード硬直中で、相手が次の技を出していない: そのままガードを続ける
+		return true
+	var allow := false
+	for k: String in keys:
+		if not _random_choice.has(k):
+			_random_choice[k] = _rng.randf() < RANDOM_GUARD_CHANCE
+		allow = allow or _random_choice[k]
+	# 古い記録は捨てる
+	if _random_choice.size() > 32:
+		_random_choice.clear()
+	return allow
 
 
 ## 相手の攻撃判定がもうすぐ出るか、相手の飛び道具が近くまで来ている。
