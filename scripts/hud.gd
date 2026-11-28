@@ -97,25 +97,100 @@ func _draw() -> void:
 	var hint := Color(1, 1, 1, 0.6)
 	draw_string(font, Vector2(16, 684), "P1: WASD move  F light  G medium  H heavy  F+G throw  V special  N parry  V+B super", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, hint)
 	draw_string(font, Vector2(648, 684), "P2: IJKL move  ; light  : medium  ] heavy  ;+: throw  M special  . parry  M+, super", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, hint)
-	draw_string(font, Vector2(20, 708), "Fwd x2: dash  Back x2: backstep  Light x3: chain   Special + fwd: anti-air / + back: thrust   F1: hitboxes   F2: P2 CPU   F3: training   Esc: quit", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, hint)
+	draw_string(font, Vector2(20, 708), "Fwd x2: dash  Back x2: backstep  Light x3: chain   Special + fwd: anti-air / + back: thrust   F1: hitboxes   F2: P2 CPU   F3: training (Tab: menu)   Esc: quit", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, hint)
 
 
 func _draw_training(font: Font) -> void:
 	draw_string(font, Vector2(540, BAR_Y + 26), "TRAINING", HORIZONTAL_ALIGNMENT_CENTER, 200, 26, Color(0.5, 0.9, 1.0))
 	var c := Color(1, 1, 1, 0.85)
-	var lines := [
-		"F5  Dummy: %s" % main.DUMMY_MODES[main.dummy_mode],
-		"F6  Guard: %s" % main.DUMMY_GUARDS[main.dummy_guard],
-		"F4  Reset (hold left/right: corner)",
-	]
-	for i in lines.size():
-		draw_string(font, Vector2(440, BAR_Y + 56 + i * 20), lines[i], HORIZONTAL_ALIGNMENT_CENTER, 400, 16, c)
+	var status := "Tab: メニュー   F4: 位置リセット"
+	if main.is_recording():
+		var sec: float = main.recorder.frames.size() / 60.0
+		status = "● 録画中  %.1f / %.0f 秒   (Tab で終わる)" % [sec, RecordPad.MAX_FRAMES / 60.0]
+		c = Color(1.0, 0.45, 0.45)
+	elif main.is_playing_back():
+		status = "▶ 再生中%s   (Tab で止める)" % ("(繰り返し)" if main.loop_playback else "")
+		c = Color(0.5, 1.0, 0.6)
+	draw_string(font, Vector2(390, BAR_Y + 56), status, HORIZONTAL_ALIGNMENT_CENTER, 500, 16, c)
 	# 最後に当てた/ガードされた技の有利フレーム
 	if main.frame_result != "":
 		var adv: int = main.frame_advantage
 		var col := Color(0.5, 1.0, 0.6) if adv > 0 else (Color(1.0, 0.5, 0.45) if adv < 0 else Color.WHITE)
-		draw_string_outline(font, Vector2(340, 650), main.frame_result, HORIZONTAL_ALIGNMENT_CENTER, 600, 28, 6, Color.BLACK)
-		draw_string(font, Vector2(340, 650), main.frame_result, HORIZONTAL_ALIGNMENT_CENTER, 600, 28, col)
+		draw_string_outline(font, Vector2(340, 614), main.frame_result, HORIZONTAL_ALIGNMENT_CENTER, 600, 26, 6, Color.BLACK)
+		draw_string(font, Vector2(340, 614), main.frame_result, HORIZONTAL_ALIGNMENT_CENTER, 600, 26, col)
+	if main.show_frame_meter:
+		_draw_frame_meter(font)
+	if main.menu_open:
+		_draw_menu(font)
+
+
+## フレームメーターの色(main.gd の Meter と同じ順)
+const METER_COLORS := [
+	Color(0.22, 0.22, 0.25),  # 動ける
+	Color(0.38, 0.38, 0.44),  # 空中で動ける
+	Color(0.3, 0.8, 0.4),  # 発生前
+	Color(0.95, 0.3, 0.3),  # 持続
+	Color(0.3, 0.5, 1.0),  # 硬直
+	Color(1.0, 0.85, 0.2),  # のけぞり
+	Color(0.75, 0.65, 0.3),  # ガード硬直
+	Color(0.3, 0.75, 0.75),  # ステップ・ジャンプの踏み込み
+	Color(0.65, 1.0, 1.0),  # 当身の受付
+	Color(0.65, 0.45, 0.9),  # ダウン・起き上がり(無敵)
+	Color(0.9, 0.55, 0.85),  # 掴まれ・投げ抜け
+]
+const METER_LEGEND := [
+	[2, "発生前"], [3, "持続"], [4, "硬直"], [5, "のけぞり"], [6, "ガード硬直"],
+	[7, "ステップ"], [8, "当身"], [9, "ダウン"], [10, "投げ"],
+]
+const METER_CELL := 6.0
+const METER_CELL_GAP := 1.0
+const METER_ROW_Y := [655.0, 664.0]
+const METER_ROW_H := 7.0
+
+
+## フレームメーター: 1マス = 1F。上が 1P、下が 2P
+func _draw_frame_meter(font: Font) -> void:
+	var rows: Array = main.frame_meter
+	var count: int = rows[0].size()
+	var pitch := METER_CELL + METER_CELL_GAP
+	var meter_max: int = main.FRAME_METER_MAX
+	var x0 := 640.0 - meter_max * pitch / 2.0
+	draw_rect(Rect2(x0 - 30, METER_ROW_Y[0] - 3, meter_max * pitch + 34, METER_ROW_H * 2 + 8), Color(0, 0, 0, 0.6))
+	for r in 2:
+		draw_string(font, Vector2(x0 - 26, METER_ROW_Y[r] + 7), "P%d" % (r + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1, 0.7))
+		for i in count:
+			var cat: int = rows[r][i]
+			draw_rect(Rect2(x0 + i * pitch, METER_ROW_Y[r], METER_CELL, METER_ROW_H), METER_COLORS[cat])
+	# 色の見方
+	var x := 372.0
+	for entry: Array in METER_LEGEND:
+		draw_rect(Rect2(x, 627, 9, 9), METER_COLORS[entry[0]])
+		draw_string(font, Vector2(x + 12, 636), entry[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.75))
+		x += 12.0 + font.get_string_size(entry[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 10.0
+
+
+func _draw_menu(font: Font) -> void:
+	var lines: Array = main.menu_lines()
+	var w := 640.0
+	var line_h := 30.0
+	var h := 70.0 + lines.size() * line_h + 30.0
+	var rect := Rect2(640.0 - w / 2.0, 360.0 - h / 2.0, w, h)
+	draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.45))
+	draw_rect(rect, Color(0.06, 0.08, 0.12, 0.95))
+	draw_rect(rect, Color(0.5, 0.9, 1.0, 0.8), false, 2.0)
+	draw_string(font, rect.position + Vector2(0, 40), "トレーニングメニュー", HORIZONTAL_ALIGNMENT_CENTER, w, 24, Color(0.5, 0.9, 1.0))
+	for i in lines.size():
+		var y := rect.position.y + 80.0 + i * line_h
+		var selected: bool = i == main.menu_index
+		if selected:
+			draw_rect(Rect2(rect.position.x + 12, y - 21, w - 24, line_h - 2), Color(0.5, 0.9, 1.0, 0.18))
+		var col := Color.WHITE if selected else Color(1, 1, 1, 0.75)
+		draw_string(font, Vector2(rect.position.x + 32, y), lines[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, col)
+		var value: String = lines[i][1]
+		if value != "":
+			var shown := value if main.menu_is_action(i) else "◀ %s ▶" % value
+			draw_string(font, Vector2(rect.position.x + 260, y), shown, HORIZONTAL_ALIGNMENT_LEFT, w - 290, 18, Color(1.0, 0.85, 0.4) if selected else Color(1.0, 0.85, 0.4, 0.7))
+	draw_string(font, Vector2(rect.position.x, rect.end.y - 16), "上下: 選ぶ   左右: 変える   弱 / Enter: 決定   Tab: 閉じる", HORIZONTAL_ALIGNMENT_CENTER, w, 14, Color(1, 1, 1, 0.6))
 
 
 func _draw_bar(rect: Rect2, ratio: float, anchor_right: bool) -> void:

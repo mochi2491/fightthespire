@@ -2,9 +2,14 @@ class_name TrainingDummy
 extends CpuController
 ## トレーニングモードの相手(ダミー)。決まった動きを繰り返し、設定に応じてガードする。
 ## CPU と同じく「レバーとボタンの入力」を作って Fighter に渡す。
+## - ガード後・起き上がりに決めた行動(リバーサル)を、動けるようになった最初のフレームに出す。
+## - 録画した入力を再生する(1回だけ / 繰り返し)。
 
 enum Action { STAND, CROUCH, JUMP }
 enum Guard { NONE, ALL, AFTER_HIT }
+## ガード後・起き上がりに出す行動。メニューの並び順と同じ
+enum Reversal { NONE, PARRY, STAND_LIGHT, CROUCH_LIGHT, THROW, SPECIAL_FORWARD, SUPER_FORWARD, JUMP, BACKSTEP, RECORDING }
+const REVERSAL_NAMES := ["なし", "当身", "5弱", "2弱", "投げ", "前+必殺技", "3本版超必殺技", "ジャンプ", "バックステップ", "録画を再生"]
 
 ## ガードし始める飛び道具との距離
 ## (早くから後ろを押すと後ろに歩いて間合いが変わるので、当たる直前だけ押す)
@@ -14,13 +19,36 @@ const AFTER_HIT_GUARD_FRAMES := 30
 
 var action := Action.STAND
 var guard := Guard.NONE
+var after_block := Reversal.NONE
+var on_wakeup := Reversal.NONE
+## 録画した入力(main.gd が持つものを共有する)。1フレーム = {"d": 向きに対する前後(1 = 前), "dn": 下, "u": 上, "p": 押したボタン}
+var recording: Array = []
 
 var _after_hit_timer := 0
+## 再生中の位置(-1 なら再生していない)
+var _play_index := -1
+var _play_loop := false
 
 
 func reset() -> void:
 	super.reset()
 	_after_hit_timer = 0
+	_play_index = -1
+
+
+func is_playing() -> bool:
+	return _play_index >= 0
+
+
+func start_playback(loop: bool) -> void:
+	if recording.is_empty():
+		return
+	_play_index = 0
+	_play_loop = loop
+
+
+func stop_playback() -> void:
+	_play_index = -1
 
 
 func update(projectiles: Array) -> void:
@@ -29,11 +57,18 @@ func update(projectiles: Array) -> void:
 	up = false
 	down = action == Action.CROUCH
 
+	if is_playing():
+		_play_frame()
+		return
+
 	# 食らっている間と、行動可能になってしばらくは「1発目以降」のガードを有効にする
 	if me.state in [Fighter.State.HITSTUN, Fighter.State.DOWN, Fighter.State.WAKEUP, Fighter.State.BLOCKSTUN]:
 		_after_hit_timer = AFTER_HIT_GUARD_FRAMES
 	elif _after_hit_timer > 0:
 		_after_hit_timer -= 1
+
+	if _try_reversal():
+		return
 
 	if _should_guard() and _threatened(projectiles):
 		dir = -me.facing
@@ -46,6 +81,81 @@ func update(projectiles: Array) -> void:
 
 	if action == Action.JUMP:
 		up = true
+
+
+func _play_frame() -> void:
+	var f: Dictionary = recording[_play_index]
+	dir = int(f["d"]) * me.facing
+	down = f["dn"]
+	up = f["u"]
+	for b: String in f["p"]:
+		_press(b)
+	_play_index += 1
+	if _play_index >= recording.size():
+		_play_index = 0 if _play_loop else -1
+
+
+## 動けるようになるまでのフレーム数(この update の次の tick で動けるなら 1)。近くなければ 0
+func _frames_until_free() -> int:
+	if me.state == Fighter.State.BLOCKSTUN and me.hitstop == 0 and me.is_on_ground():
+		return me.stun_frames
+	if me.state == Fighter.State.WAKEUP:
+		return Fighter.WAKEUP_FRAMES - me.state_frame
+	return 0
+
+
+## ガード後・起き上がりの行動。入力の最後のフレームが、動けるようになった最初のフレームに重なるように入れる
+func _try_reversal() -> bool:
+	var kind := Reversal.NONE
+	if me.state == Fighter.State.BLOCKSTUN:
+		kind = after_block
+	elif me.state == Fighter.State.WAKEUP:
+		kind = on_wakeup
+	if kind == Reversal.NONE:
+		return false
+	var left := _frames_until_free()
+	if left <= 0:
+		return false
+	var frames := _reversal_frames(kind)
+	if left > frames.size():
+		return false
+	var f: Dictionary = frames[frames.size() - left]
+	if f.get("play", false):
+		start_playback(false)
+		return true
+	dir = int(f.get("d", 0)) * me.facing
+	down = f.get("dn", false)
+	up = f.get("u", false)
+	for b: String in f.get("p", []):
+		_press(b)
+	if kind == Reversal.SUPER_FORWARD:
+		# トレーニングなので、ゲージが無くても出せるように満タンにする
+		me.meter = Fighter.METER_BAR * Fighter.METER_BARS
+	return true
+
+
+func _reversal_frames(kind: Reversal) -> Array:
+	match kind:
+		Reversal.PARRY:
+			return [{"p": ["system1"]}]
+		Reversal.STAND_LIGHT:
+			return [{"p": ["light"]}]
+		Reversal.CROUCH_LIGHT:
+			return [{"dn": true, "p": ["light"]}]
+		Reversal.THROW:
+			return [{"p": ["light", "medium"]}]
+		Reversal.SPECIAL_FORWARD:
+			return [{"d": 1, "p": ["special"]}]
+		Reversal.SUPER_FORWARD:
+			return [{"d": 1, "p": ["special", "system2"]}]
+		Reversal.JUMP:
+			return [{"u": true}]
+		Reversal.BACKSTEP:
+			# 後ろ・離す・後ろ(最後の後ろが動けるフレームに重なる)
+			return [{"d": 0}, {"d": -1}, {"d": 0}, {"d": -1}]
+		Reversal.RECORDING:
+			return [{"play": true}] if not recording.is_empty() else []
+	return []
 
 
 func _should_guard() -> bool:

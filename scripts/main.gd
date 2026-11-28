@@ -108,13 +108,43 @@ var feedback_position := Vector2.ZERO
 var feedback_color := Color.WHITE
 var feedback_timer := 0
 
-# --- トレーニングモード(F3 で切り替え) ---
+# --- トレーニングモード(F3 で切り替え。設定は Tab のメニューで変える) ---
 var training := false
 ## 2P(ダミー)の動き。Manual は 2P のキーで操作、CPU は対戦用の CPU。
 const DUMMY_MODES := ["Stand", "Crouch", "Jump", "Manual", "CPU"]
-const DUMMY_GUARDS := ["None", "All", "After 1st hit"]
+const DUMMY_MODE_NAMES := ["立ち", "しゃがみ", "ジャンプし続ける", "2Pのキーで操作", "CPU"]
+const DUMMY_GUARD_NAMES := ["しない", "全部ガード", "1発目を食らったらガード"]
+const RESET_POSITION_NAMES := ["真ん中", "左の画面端", "右の画面端"]
 var dummy_mode := 0
 var dummy_guard := 0
+var dummy_after_block := 0
+var dummy_on_wakeup := 0
+var loop_playback := false
+var show_frame_meter := true
+## 位置リセットで置く場所(0 真ん中 / 1 左端 / 2 右端)
+var reset_position := 0
+
+# トレーニングメニュー(Tab で開閉。開いている間はゲームが止まる)
+enum MenuItem { DUMMY, GUARD, AFTER_BLOCK, WAKEUP, RECORD, PLAY, LOOP, METER, HITBOXES, RESET, QUIT }
+var menu_open := false
+var menu_index := 0
+
+## 録画した入力(TrainingDummy.recording と同じ形)
+var recording: Array = []
+## 録画中なら録画している RecordPad
+var recorder: RecordPad = null
+## 再生のために、ダミーの動きが Manual / CPU でも一時的に TrainingDummy にしている
+var _playback_forced := false
+
+# フレームメーター: 1フレームごとの状態を色で並べる。何かが起きてから両者が動けるようになるまでを1区切りで残す
+enum Meter { FREE, AIR, STARTUP, ACTIVE, RECOVERY, HITSTUN, BLOCKSTUN, MOVE, PARRY, DOWN, THROWN }
+## 表示できる長さ(フレーム)
+const FRAME_METER_MAX := 170
+## 両者が動ける状態がこのフレーム数続いたら、区切りを終える(これより短い隙間は同じ区切りに入る)
+const FRAME_METER_GAP := 20
+var frame_meter := [[], []]
+var _meter_live := false
+var _meter_idle := 0
 ## 動ける状態がこのフレーム数続いたら体力を全回復する
 const TRAINING_REFILL_FRAMES := 40
 var _refill_count := [0, 0]
@@ -200,21 +230,20 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F3:
 				set_training(not training)
 			KEY_F4:
-				if training:
+				if training and not menu_open:
 					reset_training_positions()
-			KEY_F5:
+			KEY_TAB:
 				if training:
-					dummy_mode = (dummy_mode + 1) % DUMMY_MODES.size()
-					_apply_dummy()
-			KEY_F6:
-				if training:
-					dummy_guard = (dummy_guard + 1) % DUMMY_GUARDS.size()
-					_apply_dummy()
+					_toggle_menu()
 			KEY_ESCAPE:
 				get_tree().quit()
 
 
 func _physics_process(delta: float) -> void:
+	if training and menu_open:
+		_update_menu()
+		hud.queue_redraw()
+		return
 	phase_frame += 1
 	# トレーニング中はラウンドもタイマーも進めない
 	match phase if not training else -1:
@@ -781,6 +810,9 @@ func _draw() -> void:
 # --- トレーニングモード ---
 
 func set_training(enabled: bool) -> void:
+	_stop_recording()
+	_stop_playback()
+	menu_open = false
 	training = enabled
 	for f: Fighter in [p1, p2]:
 		f.no_ko = enabled
@@ -809,6 +841,8 @@ func reset_training_positions() -> void:
 	_fa_active = false
 	_refill_count = [0, 0]
 	var dir := int(signf(Input.get_axis("p1_left", "p1_right")))
+	if dir == 0:
+		dir = [0, -1, 1][reset_position]
 	var x1: float = START_X[0]
 	var x2: float = START_X[1]
 	if dir > 0:
@@ -823,6 +857,8 @@ func reset_training_positions() -> void:
 		f.input_enabled = true
 		if f.cpu:
 			f.cpu.reset()
+	frame_meter = [[], []]
+	_meter_live = false
 	_update_camera()
 
 
@@ -841,9 +877,18 @@ func _apply_dummy() -> void:
 				p2.cpu = d
 			d.action = dummy_mode as TrainingDummy.Action
 			d.guard = dummy_guard as TrainingDummy.Guard
+			d.after_block = dummy_after_block as TrainingDummy.Reversal
+			d.on_wakeup = dummy_on_wakeup as TrainingDummy.Reversal
+			d.recording = recording
 
 
 func _update_training() -> void:
+	if recorder != null and recorder.is_full():
+		_stop_recording()
+	if _playback_forced and not is_playing_back():
+		_playback_forced = false
+		_apply_dummy()
+	_update_frame_meter()
 	# しばらく動ける状態が続いたら体力を戻す
 	var calm := [Fighter.State.IDLE, Fighter.State.WALK, Fighter.State.CROUCH, Fighter.State.JUMP, Fighter.State.PREJUMP]
 	for i in 2:
@@ -901,3 +946,200 @@ func _move_name(fighter: Fighter, data: MoveData) -> String:
 		if fighter.character.moves[key] == data:
 			return key
 	return "?"
+
+
+# --- トレーニングメニュー ---
+
+func _toggle_menu() -> void:
+	if menu_open:
+		menu_open = false
+		return
+	# 開いたら録画と再生は止める
+	_stop_recording()
+	_stop_playback()
+	menu_open = true
+
+
+## メニューの項目名と今の値(値の無い項目は "")
+func menu_lines() -> Array:
+	var has_rec := not recording.is_empty()
+	return [
+		["ダミーの動き", DUMMY_MODE_NAMES[dummy_mode]],
+		["ダミーのガード", DUMMY_GUARD_NAMES[dummy_guard]],
+		["ガード後の行動", TrainingDummy.REVERSAL_NAMES[dummy_after_block]],
+		["起き上がりの行動", TrainingDummy.REVERSAL_NAMES[dummy_on_wakeup]],
+		["録画する", "1Pのキーでダミーを操作 / Tab で終わる"],
+		["再生する", "%.1f 秒" % (recording.size() / 60.0) if has_rec else "録画がありません"],
+		["繰り返し再生", "する" if loop_playback else "しない"],
+		["フレームメーター", "表示" if show_frame_meter else "非表示"],
+		["当たり判定", "表示" if Fighter.show_hitboxes else "非表示"],
+		["位置リセット", RESET_POSITION_NAMES[reset_position]],
+		["トレーニングを終える", ""],
+	]
+
+
+## 決定で実行する項目(左右では値を変えない)
+func menu_is_action(index: int) -> bool:
+	return index in [MenuItem.RECORD, MenuItem.PLAY, MenuItem.QUIT]
+
+
+func _update_menu() -> void:
+	var n := MenuItem.size()
+	if _menu_pressed("up"):
+		menu_index = (menu_index + n - 1) % n
+	if _menu_pressed("down"):
+		menu_index = (menu_index + 1) % n
+	var step := 0
+	if _menu_pressed("left"):
+		step = -1
+	if _menu_pressed("right"):
+		step = 1
+	var confirm := Input.is_action_just_pressed("p1_light") or Input.is_action_just_pressed("ui_accept")
+	if step == 0 and not confirm:
+		return
+	if step == 0:
+		step = 1
+	match menu_index:
+		MenuItem.DUMMY:
+			dummy_mode = posmod(dummy_mode + step, DUMMY_MODES.size())
+			_apply_dummy()
+		MenuItem.GUARD:
+			dummy_guard = posmod(dummy_guard + step, DUMMY_GUARD_NAMES.size())
+			_apply_dummy()
+		MenuItem.AFTER_BLOCK:
+			dummy_after_block = posmod(dummy_after_block + step, TrainingDummy.REVERSAL_NAMES.size())
+			_apply_dummy()
+		MenuItem.WAKEUP:
+			dummy_on_wakeup = posmod(dummy_on_wakeup + step, TrainingDummy.REVERSAL_NAMES.size())
+			_apply_dummy()
+		MenuItem.LOOP:
+			loop_playback = not loop_playback
+		MenuItem.METER:
+			show_frame_meter = not show_frame_meter
+		MenuItem.HITBOXES:
+			Fighter.show_hitboxes = not Fighter.show_hitboxes
+		MenuItem.RESET:
+			if confirm:
+				menu_open = false
+				reset_training_positions()
+			else:
+				reset_position = posmod(reset_position + step, RESET_POSITION_NAMES.size())
+		MenuItem.RECORD:
+			if confirm:
+				_start_recording()
+		MenuItem.PLAY:
+			if confirm and not recording.is_empty():
+				_start_playback()
+		MenuItem.QUIT:
+			if confirm:
+				set_training(false)
+
+
+## メニューの上下左右: 1P のレバーか矢印キー
+func _menu_pressed(dir_name: String) -> bool:
+	return Input.is_action_just_pressed("p1_" + dir_name) or Input.is_action_just_pressed("ui_" + dir_name)
+
+
+## 録画を始める: 1P のキーでダミーを操作する(1P 側は動かない)
+func _start_recording() -> void:
+	menu_open = false
+	recorder = RecordPad.new(p2)
+	p2.cpu = recorder
+	p1.cpu = RecordPad.IdlePad.new(p1)
+
+
+func _stop_recording() -> void:
+	if recorder == null:
+		return
+	recording = recorder.frames
+	recorder = null
+	p1.cpu = null
+	_apply_dummy()
+
+
+## 録画を再生する。ダミーの動きが Manual / CPU なら、再生の間だけダミーにする
+func _start_playback() -> void:
+	menu_open = false
+	if not p2.cpu is TrainingDummy:
+		var d := TrainingDummy.new(p2)
+		d.action = TrainingDummy.Action.STAND
+		p2.cpu = d
+		_playback_forced = true
+	var dummy := p2.cpu as TrainingDummy
+	dummy.recording = recording
+	dummy.start_playback(loop_playback)
+
+
+func _stop_playback() -> void:
+	if p2.cpu is TrainingDummy:
+		(p2.cpu as TrainingDummy).stop_playback()
+	if _playback_forced:
+		_playback_forced = false
+		_apply_dummy()
+
+
+func is_recording() -> bool:
+	return recorder != null
+
+
+func is_playing_back() -> bool:
+	return p2.cpu is TrainingDummy and (p2.cpu as TrainingDummy).is_playing()
+
+
+# --- フレームメーター ---
+
+func _update_frame_meter() -> void:
+	# 暗転中と、両者が止まっている(ヒットストップ)フレームは数えない
+	if screen_freeze > 0 or (p1.hitstop > 0 and p2.hitstop > 0):
+		return
+	var c1 := _meter_category(p1)
+	var c2 := _meter_category(p2)
+	var both_free := c1 <= Meter.AIR and c2 <= Meter.AIR
+	if not both_free:
+		if not _meter_live:
+			frame_meter = [[], []]
+			_meter_live = true
+		_meter_idle = 0
+	elif not _meter_live:
+		return
+	else:
+		_meter_idle += 1
+		if _meter_idle >= FRAME_METER_GAP:
+			# 区切りを終える。後ろに付いた「両者が動ける」フレームは消す
+			_meter_live = false
+			for row: Array in frame_meter:
+				row.resize(maxi(row.size() - (FRAME_METER_GAP - 1), 0))
+			return
+	frame_meter[0].append(c1)
+	frame_meter[1].append(c2)
+	for row: Array in frame_meter:
+		if row.size() > FRAME_METER_MAX:
+			row.pop_front()
+
+
+func _meter_category(f: Fighter) -> Meter:
+	match f.state:
+		Fighter.State.ATTACK:
+			var m := f.current_move()
+			if m == null:
+				return Meter.RECOVERY
+			if f.state_frame < m.first_active_frame():
+				return Meter.STARTUP
+			if f.state_frame <= m.last_active_frame():
+				return Meter.ACTIVE
+			return Meter.RECOVERY
+		Fighter.State.HITSTUN:
+			return Meter.HITSTUN
+		Fighter.State.BLOCKSTUN:
+			return Meter.BLOCKSTUN
+		Fighter.State.DASH, Fighter.State.BACKSTEP, Fighter.State.PREJUMP:
+			return Meter.MOVE
+		Fighter.State.PARRY:
+			return Meter.PARRY if f.state_frame < Fighter.PARRY_ACTIVE else Meter.RECOVERY
+		Fighter.State.DOWN, Fighter.State.WAKEUP, Fighter.State.KO:
+			return Meter.DOWN
+		Fighter.State.GRABBED, Fighter.State.TECH:
+			return Meter.THROWN
+		Fighter.State.JUMP:
+			return Meter.AIR
+	return Meter.FREE
