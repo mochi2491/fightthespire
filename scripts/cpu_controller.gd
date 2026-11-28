@@ -257,11 +257,13 @@ func _while_attacking(opp: Fighter) -> void:
 		"crouch_medium", "stand_medium_close", "stand_heavy":
 			if confirmed:
 				if not _try_cancel_super(false):
-					# 当たっていれば強版(ダメージが大きい)
-					_cancel_special(-1 if me.current_attack == "crouch_medium" else 1, true)
-			elif not hit and _rng.randf() < 0.3:
-				# ガードされても固めの続きとして突き(後ろ+必殺技。ガードされて -4F)
-				_cancel_special(-1)
+					# 締め: 2中からは突進技(後ろ+必殺技。運んでダウンを取り、起き攻めに行く)。
+					# それ以外は半分ずつ、突進技か強版の対空必殺技(ダメージが大きい)。
+					# 突進技はガードされると確定反撃なので、当たったのを確認したときだけ出す
+					if me.current_attack == "crouch_medium" or _rng.randf() < 0.5:
+						_cancel_special(-1)
+					else:
+						_cancel_special(1, true)
 		"special_forward", "special_forward_heavy":
 			if confirmed:
 				_try_cancel_super(true)
