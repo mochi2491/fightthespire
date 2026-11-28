@@ -90,7 +90,7 @@ func _draw() -> void:
 
 	# 操作説明
 	var hint := Color(1, 1, 1, 0.6)
-	draw_string(font, Vector2(16, 684), "P1: WASD move  F light  G medium  H heavy  F+G throw  T special  R parry  T+Y super", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, hint)
+	draw_string(font, Vector2(16, 684), "P1: WASD move  F light  G medium  H heavy  F+G throw  V special  B parry  V+N super", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, hint)
 	draw_string(font, Vector2(648, 684), "P2: IJKL move  ; light  : medium  ] heavy  ;+: throw  @ special  P parry  @+[ super", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, hint)
 	draw_string(font, Vector2(20, 708), "Fwd x2: dash  Back x2: backstep  Light x3: chain   Special + fwd: anti-air / + back: thrust   F1: hitboxes   F2: P2 CPU   F3: training   Esc: quit", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, hint)
 
