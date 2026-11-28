@@ -46,7 +46,7 @@ const CANCEL_WINDOW := 14
 ## 方向(しゃがみ技か、どの必殺技か)は、押したときではなく技が出るときのレバーで決まる。
 const INPUT_BUFFER := 5
 ## 先行入力を受け付けるボタン
-const BUFFERED_BUTTONS := ["light", "medium", "heavy", "special", "system1"]
+const BUFFERED_BUTTONS := ["light", "medium", "heavy", "special", "system1", "system2"]
 ## 当身(システム1。全キャラ共通、ゲージは使わない)。発生 1F(押したフレームから取れる)で PARRY_ACTIVE の間、
 ## 地上の打撃(上段・中段・下段)と飛び道具を取る。空中攻撃と投げは取れない。
 ## 取ったらすぐ動けるようになる(ガード硬直が無い)。打撃を取ったときは PARRY_FREEZE の間暗転し、
@@ -61,6 +61,8 @@ const SUPER_FREEZE := 30
 ## 投げは弱と中の同時押し。2つをこのフレーム数以内に押すと投げになる(投げ抜けも同じ)。
 ## 片方が先に出始めても、出始めのこのフレーム数以内なら投げに切り替わる。
 const THROW_INPUT_FRAMES := 2
+## 強版の必殺技の技名に付ける文字(例: special_forward_heavy)。システム2で出す
+const STRONG_SUFFIX := "_heavy"
 ## 立ち中を押したとき、相手との距離(中心どうし)がこれ以内なら近距離版(stand_medium_close)が出る
 const CLOSE_MEDIUM_RANGE := 100.0
 ## 5弱の追撃: ヒットかガードしたあと(必殺技キャンセルと同じ受付時間)に弱を押すと次の段が出る
@@ -324,12 +326,14 @@ func _update_ground() -> void:
 		if fallback != "":
 			_start_attack(fallback)
 			return
-	if _buffered("special"):
-		var special := _resolve_special()
-		if special != "":
-			_consume("special")
-			_start_attack(special)
-			return
+	# 必殺技ボタンで弱版、システム2で強版
+	for button: String in ["special", "system2"]:
+		if _buffered(button):
+			var special := _resolve_special(button == "system2")
+			if special != "":
+				_consume(button)
+				_start_attack(special)
+				return
 	if _buffered("throw") and character.has_move("throw"):
 		_consume("throw")
 		_start_attack("throw")
@@ -414,13 +418,14 @@ func _update_attack() -> void:
 				_cancel_flash = 10
 				_start_super(sup)
 				return
-		if m.cancelable and _buffered("special"):
-			var special := _resolve_special()
-			if special != "":
-				_consume("special")
-				_cancel_flash = 10
-				_start_attack(special)
-				return
+		for button: String in ["special", "system2"]:
+			if m.cancelable and _buffered(button):
+				var special := _resolve_special(button == "system2")
+				if special != "":
+					_consume(button)
+					_cancel_flash = 10
+					_start_attack(special)
+					return
 		# 5弱の追撃
 		var next: String = LIGHT_CHAIN.get(current_attack, "")
 		if next != "" and _buffered("light") and character.has_move(next):
@@ -551,6 +556,7 @@ func _update_throw_input() -> void:
 	if _pair_pressed("special", "system2"):
 		_buffer["super"] = _buffer_frames() + 1
 		_buffer.erase("special")
+		_buffer.erase("system2")
 		_press_age["special"] = 99
 		_press_age["system2"] = 99
 
@@ -584,7 +590,8 @@ func _update_taps() -> void:
 
 ## 必殺技ボタン+方向から、出す必殺技の名前を決める。出せなければ "" を返す。
 ## 方向は 下 > 前 > 後ろ の順に優先し、そのキャラに無い技ならボタンだけの必殺技になる。
-func _resolve_special() -> String:
+## strong なら強版(技名の後ろに _heavy が付いた技)。キャラに強版が無ければ弱版が出る。
+func _resolve_special(strong := false) -> String:
 	var dir := _input_dir()
 	var move_name := "special"
 	if _input_down() and character.has_move("special_down"):
@@ -593,6 +600,8 @@ func _resolve_special() -> String:
 		move_name = "special_forward"
 	elif dir == -facing and character.has_move("special_back"):
 		move_name = "special_back"
+	if strong and character.has_move(move_name + STRONG_SUFFIX):
+		move_name += STRONG_SUFFIX
 	if not character.has_move(move_name):
 		return ""
 	if character.get_move(move_name).projectile and projectile_active:
