@@ -550,7 +550,7 @@ air_hit_label = ""
 [sub_resource type="Resource" id="Resource_sph02"]
 script = ExtResource("1_hs388")
 landing_recovery = 14
-rise_forward = 200.0
+rise_forward = 0.0
 rise_velocity = 1200.0
 starter_scale = 100
 startup = 7
@@ -569,7 +569,7 @@ cancelable = false
 ground_only = false
 hitbox_offset = Vector2(45, -135)
 hitbox_size = Vector2(80, 150)
-advance_speed = 0.0
+advance_speed = 600.0
 air_invuln_start = 1
 air_invuln_end = 14
 projectile = false

@@ -333,7 +333,9 @@ func _recovery_left(opp: Fighter) -> int:
 func _reach(m: MoveData) -> float:
 	var reach := m.hitbox_offset.x + m.hitbox_size.x / 2.0 + OPP_HALF_WIDTH
 	if m.advance_speed > 0.0:
-		reach += m.advance_speed * (m.startup + m.active) / 60.0
+		# 飛び上がる技は、地上を進むのは飛び上がるまで
+		var frames := m.first_active_frame() if m.rise_velocity > 0.0 else m.startup + m.active
+		reach += m.advance_speed * frames / 60.0
 	if m.projectile:
 		reach = 2000.0
 	return reach
