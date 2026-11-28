@@ -42,6 +42,9 @@ const JUMP_IN_ATTACK_DIST := 140.0
 ## 対空必殺技(前+必殺技)を出す、降りてくる相手の高さと距離
 const AA_SPECIAL_HEIGHT := 270.0
 const AA_SPECIAL_DIST := 140.0
+## 強版の対空必殺技(前+システム2)を出す高さと距離。発生が遅いぶん早めに出す
+const AA_STRONG_HEIGHT := 270.0
+const AA_STRONG_DIST := 140.0
 ## 通常技の対空(2強)を出す、降りてくる相手の高さと距離
 const AA_NORMAL_HEIGHT := 250.0
 const AA_NORMAL_DIST := 170.0
@@ -52,6 +55,7 @@ const PUNISH_OPTIONS := [
 	["crouch_medium", "medium", 0, true, 160],
 	["stand_heavy", "heavy", 0, false, 180],
 	["special_forward", "special", 1, false, 140],
+	["special_forward_heavy", "system2", 1, false, 180],
 	["crouch_light", "light", 0, true, 50],
 ]
 ## 相手の食らい判定の半分の幅(届くかの判定に使う)
@@ -84,6 +88,8 @@ var _rapid_count := 0
 var _hold_dir := 0
 var _hold_down := false
 var _hold_serial := -1
+## 対空必殺技を強版で出すか
+var _aa_strong := false
 ## 掴まれたときに投げ抜けするか決めたか
 var _tech_decided := false
 ## 直前に自分の攻撃がガードされたときの技(動けるようになったら攻め続けるか守るか決める)
@@ -231,7 +237,7 @@ func _while_attacking(opp: Fighter) -> void:
 			# 3段目はガードされると確定反撃なので、当たったのを確認できたときだけ
 			if confirmed:
 				if _rng.randf() < 0.5:
-					_cancel_special(1)
+					_cancel_special(1, true)
 				else:
 					_press("light")
 		"crouch_light":
@@ -239,7 +245,7 @@ func _while_attacking(opp: Fighter) -> void:
 			if confirmed and _rapid_count >= 1 + _rng.randi() % 2:
 				_rapid_count = 0
 				if not _try_cancel_super(false):
-					_cancel_special(1)
+					_cancel_special(1, true)
 			elif (hit and _rapid_count < Fighter.RAPID_CANCEL_MAX - 1) or (not hit and _rapid_count == 0 and _rng.randf() < 0.5):
 				_rapid_count += 1
 				_hold_dir = 0
@@ -251,11 +257,12 @@ func _while_attacking(opp: Fighter) -> void:
 		"crouch_medium", "stand_medium_close", "stand_heavy":
 			if confirmed:
 				if not _try_cancel_super(false):
-					_cancel_special(-1 if me.current_attack == "crouch_medium" else 1)
+					# 当たっていれば強版(ダメージが大きい)
+					_cancel_special(-1 if me.current_attack == "crouch_medium" else 1, true)
 			elif not hit and _rng.randf() < 0.3:
 				# ガードされても固めの続きとして突き(後ろ+必殺技。ガードされて -4F)
 				_cancel_special(-1)
-		"special_forward":
+		"special_forward", "special_forward_heavy":
 			if confirmed:
 				_try_cancel_super(true)
 
@@ -406,7 +413,12 @@ func _react_to_jump(seen: Dictionary, opp: Fighter, dist: float) -> bool:
 		var height := me.ground_y - opp.position.y
 		dir = 0
 		down = false
-		if _plan == "anti_air_special" or _plan == "anti_air_super":
+		if _plan == "anti_air_special" and _aa_strong:
+			if opp.velocity.y > 0.0 and height < AA_STRONG_HEIGHT and dist < AA_STRONG_DIST:
+				dir = me.facing
+				_press("system2")
+				_plan = ""
+		elif _plan == "anti_air_special" or _plan == "anti_air_super":
 			if opp.velocity.y > 0.0 and height < AA_SPECIAL_HEIGHT and dist < AA_SPECIAL_DIST:
 				dir = me.facing
 				_press("special")
@@ -427,6 +439,8 @@ func _react_to_jump(seen: Dictionary, opp: Fighter, dist: float) -> bool:
 			_plan = "anti_air_super"
 		elif me.character.has_move("special_forward") and _rng.randf() < 0.5:
 			_plan = "anti_air_special"
+			# 強版(発生は遅いが判定が大きく、ダメージも大きい)を半分の確率で使う
+			_aa_strong = me.character.has_move("special_forward_heavy") and _rng.randf() < 0.5
 		else:
 			_plan = "anti_air"
 		return true
@@ -534,7 +548,7 @@ func _neutral(opp: Fighter, dist: float) -> void:
 	var r := _rng.randf()
 	if dist > MID_RANGE:
 		if r < 0.3 and not me.projectile_active:
-			_do_move("special", 0, false)
+			_do_move("system2" if _rng.randf() < 0.5 else "special", 0, false)
 		elif r < 0.55:
 			_step(true)
 		elif r < 0.85:
@@ -551,7 +565,7 @@ func _neutral(opp: Fighter, dist: float) -> void:
 			_jump(me.facing)
 			_plan = "jump_in"
 		elif r < 0.6 and dist > 250.0 and not me.projectile_active:
-			_do_move("special", 0, false)
+			_do_move("system2" if _rng.randf() < 0.5 else "special", 0, false)
 		elif r < 0.72:
 			_set_plan("walk_fwd", 8, 20)
 		elif r < 0.88:
@@ -619,14 +633,14 @@ func _do_move(button: String, direction: int, crouch: bool) -> void:
 	_plan_timer = _rng.randi_range(4, 12)
 
 
-## 攻撃中のキャンセル: 必殺技(direction 1 = 前、-1 = 後ろ)
-func _cancel_special(direction: int) -> void:
+## 攻撃中のキャンセル: 必殺技(direction 1 = 前、-1 = 後ろ)。strong なら強版(システム2)
+func _cancel_special(direction: int, strong := false) -> void:
 	_hold_dir = direction * me.facing
 	_hold_down = false
 	_hold_serial = me.attack_serial + 1
 	dir = _hold_dir
 	down = false
-	_press("special")
+	_press("system2" if strong else "special")
 
 
 ## 攻撃中のキャンセル: 超必殺技。forward なら3本版。ゲージが無ければ false
