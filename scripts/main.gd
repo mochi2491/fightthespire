@@ -71,6 +71,7 @@ var _shake_total := 1
 var _shake_rng := RandomNumberGenerator.new()
 
 var projectiles: Array[Projectile] = []
+var hit_effects: HitEffects
 
 var phase := Phase.INTRO
 var phase_frame := 0
@@ -191,6 +192,10 @@ var frame_advantage := 0
 
 func _ready() -> void:
 	camera.zoom = Vector2(CAMERA_ZOOM, CAMERA_ZOOM)
+	# ヒットエフェクトはキャラより手前に描く
+	hit_effects = HitEffects.new()
+	hit_effects.z_index = 10
+	add_child(hit_effects)
 	_setup_input()
 	p1.opponent = p2
 	p2.opponent = p1
@@ -287,6 +292,7 @@ func _physics_process(delta: float) -> void:
 	if phase == Phase.FIGHT:
 		_check_hits()
 	_cleanup_projectiles()
+	hit_effects.tick()
 	_update_combo_timers()
 	if training:
 		_update_training()
@@ -319,6 +325,7 @@ func set_p2_cpu(enabled: bool) -> void:
 func _start_round() -> void:
 	_clear_projectiles()
 	_clear_throw()
+	hit_effects.clear()
 	screen_freeze = 0
 	combo_hits = [0, 0]
 	combo_damage = [0, 0]
@@ -496,7 +503,11 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 	var hp_before := defender.health
 	var reaction: bool = _in_recovery.get(defender, false) or (was_airborne and not attacker.attacks_from_air())
 	var damage := _scaled_damage(attacker, data, was_stunned, reaction)
+	# 当たった場所(攻撃判定と食らい判定の重なりの中心)は、ノックバックで動く前に取っておく
+	var contact := _contact_point(attacker.get_hitbox(), defender.get_hurtbox())
 	var blocked := defender.take_hit(data, attacker.facing, damage)
+	if not blocked and not _is_throw(data):
+		hit_effects.spawn(contact, data.strength, attacker.facing)
 	_play_contact_se(data, blocked)
 	_gain_meter(attacker, defender, data, blocked, hp_before - defender.health)
 	# 画面端で下がれない分は攻撃した側が下がる(飛び道具では下がらない)
@@ -555,6 +566,14 @@ func _gain_meter(attacker: Fighter, defender: Fighter, data: MoveData, blocked: 
 ## 相手の硬直中に攻撃を当てた(反撃した)ことを表示する
 func _show_punish(defender: Fighter) -> void:
 	_show_feedback("PUNISH", defender, Color(1.0, 0.5, 0.2))
+
+
+## 当たった場所: 攻撃判定と食らい判定の重なりの中心
+func _contact_point(hitbox: Rect2, hurtbox: Rect2) -> Vector2:
+	var overlap := hitbox.intersection(hurtbox)
+	if overlap.has_area():
+		return overlap.get_center()
+	return (hitbox.get_center() + hurtbox.get_center()) / 2.0
 
 
 ## コンボ補正をかけたダメージ。当たる前に呼ぶ(ガードされたら使われない)。
@@ -632,7 +651,10 @@ func _check_projectile_hits() -> void:
 			_start_frame_count(a.shooter, target, a.move)
 			var reaction := punish or (not target.is_on_ground() and a.shooter.is_on_ground())
 			var damage := _scaled_damage(a.shooter, a.move, was_stunned, reaction)
+			var contact := _contact_point(a.get_hitbox(), target.get_hurtbox())
 			var blocked := target.take_hit(a.move, a.direction, damage)
+			if not blocked:
+				hit_effects.spawn(contact, a.move.strength, a.direction)
 			_play_contact_se(a.move, blocked)
 			target.corner_push = false
 			_gain_meter(a.shooter, target, a.move, blocked, hp_before - target.health)
@@ -838,6 +860,7 @@ func set_training(enabled: bool) -> void:
 func reset_training_positions() -> void:
 	_clear_projectiles()
 	_clear_throw()
+	hit_effects.clear()
 	screen_freeze = 0
 	combo_hits = [0, 0]
 	combo_damage = [0, 0]
