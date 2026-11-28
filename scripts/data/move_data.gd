@@ -56,6 +56,8 @@ extends Resource
 @export_group("Movement")
 ## 発生〜判定持続の間、前に進む速さ(突進技用)
 @export var advance_speed := 0.0
+## 相手に密着するまで前に詰める技(5弱の2・3段目など)。攻撃判定が出るフレームに密着するように、距離に合わせて速さが変わる
+@export var close_in := false
 ## 飛び上がる技(対空必殺技など)。攻撃判定が出るフレームに、この速さで上に飛び上がる(0 なら飛ばない)。
 ## 飛び上がる技は硬直(recovery)を使わず、着地してから landing_recovery の間動けない
 @export var rise_velocity := 0.0

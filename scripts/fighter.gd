@@ -457,6 +457,8 @@ func _update_attack() -> void:
 	# 突進技: 発生〜判定持続の間は前に進む
 	if m.advance_speed != 0.0 and is_on_ground():
 		velocity.x = facing * m.advance_speed if state_frame <= m.last_active_frame() else 0.0
+	if m.close_in and is_on_ground():
+		velocity.x = _close_in_speed(m)
 	if m.projectile and state_frame == maxi(m.first_active_frame(), 1):
 		var spawn := position + Vector2(m.projectile_offset.x * facing, m.projectile_offset.y)
 		projectile_fired.emit(self, spawn, facing, m)
@@ -486,6 +488,17 @@ func _update_attack() -> void:
 			_update_ground()
 		else:
 			_set_state(State.JUMP)
+
+
+## 密着するまで前に詰める速さ。攻撃判定が出るフレームまでに詰め切り、判定が出ている間は離れないように付いていく
+func _close_in_speed(m: MoveData) -> float:
+	if opponent == null or state_frame > m.last_active_frame():
+		return 0.0
+	var gap := (opponent.position.x - position.x) * facing - PUSH_WIDTH
+	if gap <= 0.0:
+		return 0.0
+	var frames := maxi(m.first_active_frame() - state_frame + 1, 1)
+	return facing * gap / frames * 60.0
 
 
 ## 立ち中: 相手が近ければ近距離版

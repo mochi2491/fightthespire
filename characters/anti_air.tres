@@ -372,6 +372,7 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_lc2a1"]
 script = ExtResource("1_hs388")
+close_in = true
 starter_scale = 70
 startup = 6
 active = 2
@@ -401,6 +402,7 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_lc3b2"]
 script = ExtResource("1_hs388")
+close_in = true
 starter_scale = 70
 startup = 9
 active = 3
