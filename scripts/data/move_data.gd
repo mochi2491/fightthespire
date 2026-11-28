@@ -56,6 +56,9 @@ enum PunishReaction { NONE, CRUMPLE, LAUNCH, BLOWBACK }
 @export var hitbox_offset := Vector2(60, -125)
 @export var hitbox_size := Vector2(70, 24)
 
+## 攻撃判定が出ている間と硬直中、伸ばした腕や足にもやられ判定が付く(false なら体だけ)
+@export var limb_hurtbox := true
+
 @export_group("Movement")
 ## 発生〜判定持続の間、前に進む速さ(突進技用)
 @export var advance_speed := 0.0

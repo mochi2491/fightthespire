@@ -478,7 +478,8 @@ func _hits(attacker: Fighter, defender: Fighter) -> bool:
 		return false
 	if not defender.can_be_hit_by(attacker.get_attack_data(), attacker.attacks_from_air()):
 		return false
-	return attacker.get_hitbox().intersects(defender.get_hurtbox())
+	# 投げは体だけ、打撃は伸ばした腕や足にも当たる
+	return defender.touched_hurtbox(attacker.get_hitbox(), not _is_throw(attacker.get_attack_data())).has_area()
 
 
 func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
@@ -491,7 +492,8 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 	var reaction: bool = punish or (was_airborne and not attacker.attacks_from_air())
 	var damage := _scaled_damage(attacker, data, was_stunned, reaction) + (data.punish_damage if punish else 0)
 	# 当たった場所(攻撃判定と食らい判定の重なりの中心)は、ノックバックで動く前に取っておく
-	var contact := _contact_point(attacker.get_hitbox(), defender.get_hurtbox())
+	var attack_box := attacker.get_hitbox(data)
+	var contact := _contact_point(attack_box, defender.touched_hurtbox(attack_box))
 	# めくり: ノックバックは攻撃した側(飛び越えた先)へ引き寄せる向き。攻撃した側の向きと同じになる
 	var crossed := _is_cross_up(attacker, defender)
 	var hit_dir := attacker.facing
@@ -587,7 +589,8 @@ func _contact_point(hitbox: Rect2, hurtbox: Rect2) -> Vector2:
 	var overlap := hitbox.intersection(hurtbox)
 	if overlap.has_area():
 		return overlap.get_center()
-	return (hitbox.get_center() + hurtbox.get_center()) / 2.0
+	# 相打ちでやられ判定が変わったあとなど: 攻撃判定の中心
+	return hitbox.get_center()
 
 
 ## コンボ補正をかけたダメージ。当たる前に呼ぶ(ガードされたら使われない)。
@@ -658,14 +661,14 @@ func _check_projectile_hits() -> void:
 			_show_feedback("PARRY", target, Color(0.6, 1.0, 1.0))
 			a.queue_free()
 			continue
-		if a.get_hitbox().intersects(target.get_hurtbox()) and target.can_be_hit_by(a.move):
+		if target.touched_hurtbox(a.get_hitbox()).has_area() and target.can_be_hit_by(a.move):
 			var was_stunned := target.state == Fighter.State.HITSTUN
 			var punish := target.is_in_recovery()
 			var hp_before := target.health
 			_start_frame_count(a.shooter, target, a.move)
 			var reaction := punish or (not target.is_on_ground() and a.shooter.is_on_ground())
 			var damage := _scaled_damage(a.shooter, a.move, was_stunned, reaction) + (a.move.punish_damage if punish else 0)
-			var contact := _contact_point(a.get_hitbox(), target.get_hurtbox())
+			var contact := _contact_point(a.get_hitbox(), target.touched_hurtbox(a.get_hitbox()))
 			var blocked := target.take_hit(a.move, a.direction, damage, punish)
 			hit_effects.spawn(contact, a.move.strength, a.direction, blocked)
 			_play_contact_se(a.move, blocked)

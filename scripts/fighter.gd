@@ -899,10 +899,67 @@ func get_attack_data() -> MoveData:
 	return current_move()
 
 
-func get_hitbox() -> Rect2:
-	var r := _local_hitbox(current_move())
+## m を省くと今の技。相打ちで技が消えたあとでも、m を渡せば攻撃判定が分かる
+func get_hitbox(m: MoveData = null) -> Rect2:
+	var r := _local_hitbox(m if m != null else current_move())
 	r.position += position
 	return r
+
+
+## 体のやられ判定と、攻撃中に伸ばした腕や足のやられ判定。攻撃はこのどれかに当たればヒットする。
+## 投げ(limbs = false)は体だけを見る
+func get_hurtboxes(limbs := true) -> Array[Rect2]:
+	var boxes: Array[Rect2] = [get_hurtbox()]
+	if limbs and _has_limb_hurtbox():
+		var arm := _local_arm(current_move())
+		boxes.append(Rect2(arm.position + position, arm.size))
+	return boxes
+
+
+## hitbox に触れているやられ判定(触れていなければ大きさ 0)。複数に触れていれば重なりの大きい方
+func touched_hurtbox(hitbox: Rect2, limbs := true) -> Rect2:
+	var best := Rect2()
+	var best_area := 0.0
+	for box: Rect2 in get_hurtboxes(limbs):
+		var area := hitbox.intersection(box).get_area()
+		if area > best_area:
+			best_area = area
+			best = box
+	return best
+
+
+## 伸ばした腕や足にやられ判定があるか(攻撃判定が出てから技が終わるまで。出始めには無い)
+func _has_limb_hurtbox() -> bool:
+	if state != State.ATTACK:
+		return false
+	var m := current_move()
+	return m != null and m.limb_hurtbox and not m.projectile and state_frame >= m.first_active_frame()
+
+
+## 攻撃の腕や足の形(体からの相対)。判定が出ている間は攻撃判定の先まで伸び、硬直中は少し引く
+func _local_arm(m: MoveData) -> Rect2:
+	var hb := _local_hitbox(m)
+	var far := m.hitbox_offset.x + m.hitbox_size.x / 2.0
+	var extent := 0.3
+	if state_frame > m.last_active_frame():
+		extent = 0.6
+	elif state_frame >= m.first_active_frame():
+		extent = 1.0
+	# 投げは判定通りの形(判定が出ている間は攻撃判定とぴったり同じ。前後は手前に引いた形)
+	if current_attack == "throw":
+		var w := m.hitbox_size.x * extent
+		var near := m.hitbox_offset.x - m.hitbox_size.x / 2.0
+		return Rect2(Vector2(near if facing > 0 else -near - w, hb.position.y), Vector2(w, hb.size.y))
+	var reach := 20.0 + (far - 20.0) * extent
+	# めくり判定のある技は、後ろにも足を伸ばす
+	var back := maxf(m.hitbox_size.x / 2.0 - m.hitbox_offset.x, 0.0) * extent
+	return Rect2(Vector2(-back if facing > 0 else -reach, hb.position.y), Vector2(reach + back, hb.size.y))
+
+
+## やられ判定の表示(F1)
+func _draw_hurtboxes() -> void:
+	for box: Rect2 in get_hurtboxes():
+		draw_rect(Rect2(box.position - position, box.size), Color(0, 1, 0, 0.8), false, 2.0)
 
 
 func get_hurtbox() -> Rect2:
@@ -1187,7 +1244,7 @@ func _draw() -> void:
 	if _is_rushing():
 		_draw_rush(col)
 		if show_hitboxes:
-			draw_rect(_local_hurtbox(), Color(0, 1, 0, 0.8), false, 2.0)
+			_draw_hurtboxes()
 			if is_hitbox_active():
 				draw_rect(_local_hitbox(current_move()), Color(1, 0, 0, 0.9), false, 2.0)
 		return
@@ -1226,22 +1283,8 @@ func _draw() -> void:
 	# 攻撃の腕(しゃがみ攻撃は足)
 	var m := current_move()
 	if state == State.ATTACK and m != null:
-		var hb := _local_hitbox(m)
-		var far := m.hitbox_offset.x + m.hitbox_size.x / 2.0
-		var extent := 0.3
-		if state_frame > m.last_active_frame():
-			extent = 0.6
-		elif state_frame >= m.first_active_frame():
-			extent = 1.0
-		var reach := 20.0 + (far - 20.0) * extent
-		# めくり判定のある技は、後ろにも足を伸ばす
-		var back := maxf(m.hitbox_size.x / 2.0 - m.hitbox_offset.x, 0.0) * extent
-		var arm := Rect2(Vector2(-back if facing > 0 else -reach, hb.position.y), Vector2(reach + back, hb.size.y))
-		# 投げは判定通りの形(判定が出ている間は攻撃判定とぴったり同じ。前後は手前に引いた形)
-		if current_attack == "throw":
-			var w := m.hitbox_size.x * extent
-			var near := m.hitbox_offset.x - m.hitbox_size.x / 2.0
-			arm = Rect2(Vector2(near if facing > 0 else -near - w, hb.position.y), Vector2(w, hb.size.y))
+		var arm := _local_arm(m)
+		var reach := arm.end.x if facing > 0 else -arm.position.x
 		draw_rect(arm, col.darkened(0.25))
 		# 飛び道具の溜め
 		if m.projectile and state_frame < m.first_active_frame():
@@ -1254,6 +1297,6 @@ func _draw() -> void:
 		draw_arc(Vector2(0, -100), r, 0.0, TAU, 32, Color(1, 1, 0.6, _cancel_flash / 10.0), 4.0)
 
 	if show_hitboxes:
-		draw_rect(_local_hurtbox(), Color(0, 1, 0, 0.8), false, 2.0)
+		_draw_hurtboxes()
 		if is_hitbox_active():
 			draw_rect(_local_hitbox(m), Color(1, 0, 0, 0.9), false, 2.0)
