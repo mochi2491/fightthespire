@@ -991,8 +991,9 @@ func _draw() -> void:
 	if is_parrying():
 		draw_rect(body.grow(6), Color(0.5, 1.0, 1.0, 0.95), false, 5.0)
 		var center := Vector2(facing * 38.0, body.position.y + body.size.y * 0.45)
+		# 前向きの半円(右向きなら上→右→下、左向きなら下→左→上)
 		var start := -PI / 2.0 if facing > 0 else PI / 2.0
-		draw_arc(center, 48.0, start, start + PI * facing, 24, Color(0.6, 1.0, 1.0, 0.9), 6.0)
+		draw_arc(center, 48.0, start, start + PI, 24, Color(0.6, 1.0, 1.0, 0.9), 6.0)
 
 	# 空中攻撃への無敵中は金色の縁取り
 	if is_air_invulnerable():
