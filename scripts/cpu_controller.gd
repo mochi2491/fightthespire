@@ -37,7 +37,7 @@ const CLOSE_RANGE := 120.0
 const MID_RANGE := 380.0
 
 # ジャンプの軌道に合わせた判断の値(相手との距離は中心どうし、高さは足元から)
-## 飛び込み: 降りながらこの距離まで近づいたら空中強を出す
+## 飛び込み: 降りながらこの距離まで近づいたらj強を出す
 const JUMP_IN_ATTACK_DIST := 140.0
 ## 対空必殺技(前+必殺技)を出す、降りてくる相手の高さと距離
 const AA_SPECIAL_HEIGHT := 270.0
@@ -279,7 +279,7 @@ func _while_grabbed() -> void:
 		_press("medium")
 
 
-## ジャンプ中: 飛び込みなら降りながら近づいたところで空中強
+## ジャンプ中: 飛び込みなら降りながら近づいたところでj強
 func _while_jumping(dist: float) -> void:
 	if _plan == "jump_in" and me.velocity.y > 0.0 and dist < JUMP_IN_ATTACK_DIST:
 		_press("heavy")

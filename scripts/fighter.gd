@@ -313,7 +313,8 @@ func tick(delta: float) -> void:
 				actionable = true
 				_update_ground()
 	_apply_physics(delta)
-	if state == State.IDLE or state == State.WALK or state == State.CROUCH:
+	# めくりをガードしたあとも正しい方向でガードできるように、ガード硬直中も相手の方を向く
+	if state == State.IDLE or state == State.WALK or state == State.CROUCH or state == State.BLOCKSTUN:
 		_face_opponent()
 	for button: String in _buffer.keys():
 		_buffer[button] -= 1
@@ -783,6 +784,13 @@ func current_move() -> MoveData:
 	return character.get_move(current_attack)
 
 
+## ガードの方向(相手と逆)。めくりに対応するため、向きではなく今の相手の位置で決める
+func _away_dir() -> int:
+	if opponent == null or absf(opponent.position.x - position.x) <= 1.0:
+		return -facing
+	return -1 if opponent.position.x > position.x else 1
+
+
 ## 相手と逆方向を押していればガード(地上のみ)。
 ## guard が "low" ならしゃがみガード、"high" なら立ちガードが必要。
 func is_blocking(guard := "mid") -> bool:
@@ -792,7 +800,7 @@ func is_blocking(guard := "mid") -> bool:
 		return false
 	if not state in [State.IDLE, State.WALK, State.CROUCH, State.BLOCKSTUN]:
 		return false
-	if _input_dir() != -facing:
+	if _input_dir() != _away_dir():
 		return false
 	var down := _input_down()
 	if guard == "low" and not down:
@@ -1148,7 +1156,9 @@ func _draw() -> void:
 		elif state_frame >= m.first_active_frame():
 			extent = 1.0
 		var reach := 20.0 + (far - 20.0) * extent
-		var arm := Rect2(Vector2(minf(0.0, facing * reach), hb.position.y), Vector2(reach, hb.size.y))
+		# めくり判定のある技は、後ろにも足を伸ばす
+		var back := maxf(m.hitbox_size.x / 2.0 - m.hitbox_offset.x, 0.0) * extent
+		var arm := Rect2(Vector2(-back if facing > 0 else -reach, hb.position.y), Vector2(reach + back, hb.size.y))
 		draw_rect(arm, col.darkened(0.25))
 		# 崩しは手を紫に光らせて見分けやすくする
 		if current_attack == "throw":
