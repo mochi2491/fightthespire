@@ -45,18 +45,6 @@ const KEYMAP := {
 	"p1_system1": [KEY_N],
 	"p1_system2": [KEY_B],
 	"p1_special": [KEY_V],
-	"p2_left": [KEY_J],
-	"p2_right": [KEY_L],
-	"p2_up": [KEY_I],
-	"p2_down": [KEY_K],
-	"p2_light": [KEY_SEMICOLON, KEY_KP_1],
-	# 日本語キーボードの「:」。英語キーボードでは「'」の位置。
-	"p2_medium": [KEY_APOSTROPHE, KEY_KP_2],
-	# 日本語キーボードの「]」(Enterの左)。英語キーボードでは「\」の位置。
-	"p2_heavy": [KEY_BACKSLASH, KEY_KP_3],
-	"p2_system1": [KEY_PERIOD, KEY_KP_4],
-	"p2_system2": [KEY_COMMA, KEY_KP_6],
-	"p2_special": [KEY_M, KEY_KP_5],
 }
 
 @onready var p1: Fighter = $Fighters/P1
@@ -111,9 +99,9 @@ var feedback_timer := 0
 
 # --- トレーニングモード(F3 で切り替え。設定は Tab のメニューで変える) ---
 var training := false
-## 2P(ダミー)の動き。Manual は 2P のキーで操作、CPU は対戦用の CPU。
-const DUMMY_MODES := ["Stand", "Crouch", "Jump", "Manual", "CPU"]
-const DUMMY_MODE_NAMES := ["立ち", "しゃがみ", "ジャンプし続ける", "2Pのキーで操作", "CPU"]
+## 2P(ダミー)の動き。CPU は対戦用の CPU。
+const DUMMY_MODES := ["Stand", "Crouch", "Jump", "CPU"]
+const DUMMY_MODE_NAMES := ["立ち", "しゃがみ", "ジャンプし続ける", "CPU"]
 const DUMMY_GUARD_NAMES := ["しない", "全部ガード", "1発目を食らったらガード", "ランダム"]
 const RESET_POSITION_NAMES := ["真ん中", "左の画面端", "右の画面端"]
 var dummy_mode := 0
@@ -134,7 +122,7 @@ var menu_index := 0
 var recording: Array = []
 ## 録画中なら録画している RecordPad
 var recorder: RecordPad = null
-## 再生のために、ダミーの動きが Manual / CPU でも一時的に TrainingDummy にしている
+## 再生のために、ダミーの動きが CPU でも一時的に TrainingDummy にしている
 var _playback_forced := false
 
 # フレームメーター: 1フレームごとの状態を色で並べる。何かが起きてから両者が動けるようになるまでを1区切りで残す
@@ -209,7 +197,7 @@ func _ready() -> void:
 		f.super_started.connect(_on_super_started)
 	hud.main = self
 	_setup_se()
-	set_p2_cpu(false)
+	_set_match_cpu()
 	_start_round()
 
 
@@ -229,9 +217,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.physical_keycode:
 			KEY_F1:
 				Fighter.show_hitboxes = not Fighter.show_hitboxes
-			KEY_F2:
-				if not training:
-					set_p2_cpu(p2.cpu == null)
 			KEY_F3:
 				set_training(not training)
 			KEY_F4:
@@ -318,8 +303,9 @@ func _set_phase(new_phase: Phase) -> void:
 
 
 ## 2P を CPU にする/人間に戻す(F2)
-func set_p2_cpu(enabled: bool) -> void:
-	p2.cpu = CpuController.new(p2) if enabled else null
+## 2P は人が操作しない。対戦では常に CPU が動かす
+func _set_match_cpu() -> void:
+	p2.cpu = CpuController.new(p2)
 
 
 func _start_round() -> void:
@@ -881,7 +867,7 @@ func set_training(enabled: bool) -> void:
 		reset_training_positions()
 		_set_phase(Phase.FIGHT)
 	else:
-		set_p2_cpu(false)
+		_set_match_cpu()
 		_start_round()
 
 
@@ -922,10 +908,8 @@ func reset_training_positions() -> void:
 ## ダミーの設定を 2P に反映する
 func _apply_dummy() -> void:
 	match DUMMY_MODES[dummy_mode]:
-		"Manual":
-			p2.cpu = null
 		"CPU":
-			if not p2.cpu or p2.cpu is TrainingDummy:
+			if not p2.cpu or p2.cpu is TrainingDummy or p2.cpu is RecordPad:
 				p2.cpu = CpuController.new(p2)
 		_:
 			var d := p2.cpu as TrainingDummy
@@ -1114,7 +1098,7 @@ func _stop_recording() -> void:
 	_apply_dummy()
 
 
-## 録画を再生する。ダミーの動きが Manual / CPU なら、再生の間だけダミーにする
+## 録画を再生する。ダミーの動きが CPU なら、再生の間だけダミーにする
 func _start_playback() -> void:
 	menu_open = false
 	if not p2.cpu is TrainingDummy:

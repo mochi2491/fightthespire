@@ -752,11 +752,18 @@ func _face_opponent() -> void:
 
 # --- 入力 ---
 
+## キーで操作できるか(2P にはキーを割り当てていない)
+func _has_keys() -> bool:
+	return player_id == 1
+
+
 func _input_dir() -> int:
 	if not input_enabled:
 		return 0
 	if cpu:
 		return cpu.dir
+	if not _has_keys():
+		return 0
 	return int(signf(Input.get_axis(_prefix + "left", _prefix + "right")))
 
 
@@ -765,6 +772,8 @@ func _input_down() -> bool:
 		return false
 	if cpu:
 		return cpu.down
+	if not _has_keys():
+		return false
 	return Input.is_action_pressed(_prefix + "down")
 
 
@@ -773,6 +782,8 @@ func _input_up() -> bool:
 		return false
 	if cpu:
 		return cpu.up
+	if not _has_keys():
+		return false
 	return Input.is_action_pressed(_prefix + "up")
 
 
@@ -791,6 +802,8 @@ func _just_pressed(action: String) -> bool:
 		return false
 	if cpu:
 		return cpu.just_pressed(action)
+	if not _has_keys():
+		return false
 	return Input.is_action_just_pressed(_prefix + action)
 
 
