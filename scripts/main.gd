@@ -39,12 +39,12 @@ const KEYMAP := {
 	"p1_right": [KEY_D],
 	"p1_up": [KEY_W],
 	"p1_down": [KEY_S],
-	"p1_light": [KEY_F],
-	"p1_medium": [KEY_G],
-	"p1_heavy": [KEY_H],
-	"p1_system1": [KEY_N],
-	"p1_system2": [KEY_B],
-	"p1_special": [KEY_V],
+	"p1_light": [KEY_J],
+	"p1_medium": [KEY_K],
+	"p1_heavy": [KEY_L],
+	"p1_system1": [KEY_PERIOD],
+	"p1_system2": [KEY_COMMA],
+	"p1_special": [KEY_M],
 }
 
 @onready var p1: Fighter = $Fighters/P1
