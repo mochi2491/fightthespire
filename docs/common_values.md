@@ -57,6 +57,7 @@
 | 回復が始まるまで(最後にガードしてから) | 60F | `Fighter.GUARD_REGEN_DELAY` |
 | 回復の速さ | 1F に 5 | `Fighter.GUARD_REGEN_PER_FRAME` |
 | ガードブレイクされたときののけぞり | 60F | `Fighter.GUARD_CRUSH_STUN` |
+| ガードブレイクしたときの暗転 | 30F | `Fighter.GUARD_CRUSH_FREEZE` |
 | ガードブレイクした攻撃のダメージ | 0 | `Fighter.take_hit()` |
 
 ## 超必殺技(仮)

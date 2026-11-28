@@ -101,6 +101,8 @@ const GUARD_REGEN_DELAY := 60
 const GUARD_REGEN_PER_FRAME := 5
 ## ガードブレイクされたときののけぞり
 const GUARD_CRUSH_STUN := 60
+## ガードブレイクしたときの暗転
+const GUARD_CRUSH_FREEZE := 30
 ## ゲージ(攻守で共有する1本)。METER_BAR ごとに区切られ、最大 METER_BARS 本。ラウンドをまたいで持ち越す。
 const METER_BAR := 100.0
 const METER_BARS := 3

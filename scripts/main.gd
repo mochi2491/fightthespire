@@ -719,7 +719,12 @@ func _on_super_started(fighter: Fighter) -> void:
 	queue_redraw()
 
 
+## ガードブレイク: 暗転する(両者・弾・タイマーが止まる)。暗転中に押したボタンは暗転明けに出る
 func _on_guard_crushed(fighter: Fighter) -> void:
+	screen_freeze = maxi(screen_freeze, Fighter.GUARD_CRUSH_FREEZE)
+	fighter.apply_stop(Fighter.GUARD_CRUSH_FREEZE)
+	fighter.opponent.apply_stop(Fighter.GUARD_CRUSH_FREEZE)
+	queue_redraw()
 	_show_feedback("GUARD BREAK", fighter, Color(1.0, 0.45, 0.3))
 	shake_screen(SCREEN_SHAKE_DOWN, 16)
 
