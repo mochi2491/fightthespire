@@ -454,6 +454,9 @@ func _update_attack() -> void:
 		if state_frame == m.first_active_frame() and is_on_ground():
 			velocity = Vector2(facing * m.rise_forward, -m.rise_velocity)
 			_jumping = true
+		elif not is_on_ground() and velocity.y >= 0.0:
+			# 前に進むのは上がっている間だけ。下りは真下に降りる
+			velocity.x = 0.0
 		if _rise_landing_left < 0:
 			return
 		_rise_landing_left -= 1

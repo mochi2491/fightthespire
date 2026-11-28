@@ -59,7 +59,7 @@ extends Resource
 ## 飛び上がる技(対空必殺技など)。攻撃判定が出るフレームに、この速さで上に飛び上がる(0 なら飛ばない)。
 ## 飛び上がる技は硬直(recovery)を使わず、着地してから landing_recovery の間動けない
 @export var rise_velocity := 0.0
-## 飛び上がるときの前に進む速さ
+## 飛び上がるときの前に進む速さ(上がっている間だけ。下りは真下に降りる)
 @export var rise_forward := 0.0
 ## 飛び上がる技の着地の硬直(フレーム)
 @export var landing_recovery := 0
