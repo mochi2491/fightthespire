@@ -77,11 +77,12 @@ const THROW_CONVERTIBLE := ["stand_light", "crouch_light", "stand_medium", "stan
 ## 途中で止められず、無敵は無い。
 const DASH_TAP_WINDOW := 12
 const DASH_FRAMES := 18
-## 前ステップは踏み出しの瞬間が一番速く(DASH_SPEED)、急に減速したあと、最後のフレームまで少しずつ進み続ける
-## (止まって待つ時間が無く、着いた瞬間に動ける見た目にするため)。約 137 進む。
-## 速さ = DASH_SPEED × (DASH_GLIDE + (1 - DASH_GLIDE) × (1 - 経過 / DASH_FRAMES) ^ DASH_EASE_POWER)
-const DASH_SPEED := 1500.0
-const DASH_EASE_POWER := 4.0
+## 前ステップは最初の DASH_WINDUP フレームは動かず(溜め)、そこから一気に大きく進んで(DASH_SPEED)減速し、
+## 最後のフレームまで少しずつ進み続ける(止まって待つ時間が無く、着いた瞬間に動ける見た目にするため)。約 137 進む。
+## 溜めのあとの速さ = DASH_SPEED × (DASH_GLIDE + (1 - DASH_GLIDE) × (1 - 溜めのあとの経過 / 残りのフレーム) ^ DASH_EASE_POWER)
+const DASH_WINDUP := 3
+const DASH_SPEED := 1550.0
+const DASH_EASE_POWER := 3.0
 ## 終わり際も進み続ける速さ(踏み出しの速さに対する割合)
 const DASH_GLIDE := 0.1
 ## 前ステップの残像を出すフレーム数
@@ -278,8 +279,11 @@ func tick(delta: float) -> void:
 				actionable = true
 				_update_ground()
 		State.DASH:
-			var t := float(state_frame) / DASH_FRAMES
-			velocity.x = facing * DASH_SPEED * (DASH_GLIDE + (1.0 - DASH_GLIDE) * pow(maxf(1.0 - t, 0.0), DASH_EASE_POWER))
+			if state_frame < DASH_WINDUP:
+				velocity.x = 0.0
+			else:
+				var t := float(state_frame - DASH_WINDUP) / (DASH_FRAMES - DASH_WINDUP)
+				velocity.x = facing * DASH_SPEED * (DASH_GLIDE + (1.0 - DASH_GLIDE) * pow(maxf(1.0 - t, 0.0), DASH_EASE_POWER))
 			if state_frame >= DASH_FRAMES:
 				_to_neutral()
 				actionable = true
@@ -553,7 +557,7 @@ func on_parry() -> void:
 func _start_step(forward: bool) -> void:
 	crouched = false
 	if forward:
-		velocity.x = facing * DASH_SPEED
+		velocity.x = 0.0  # 最初は溜めで動かない
 		_set_state(State.DASH)
 	else:
 		velocity.x = -facing * BACKSTEP_SPEED
@@ -1037,9 +1041,11 @@ func _draw() -> void:
 		return
 
 	# ステップの踏み出し: 動いてきた側に残像を残す(前ステップは後ろ、バックステップは前)
+	# 前ステップは溜めのあと、大きく動き出してから残像を出す
 	var step_move := DASH_TRAIL_FRAMES if state == State.DASH else BACKSTEP_MOVE_FRAMES
-	if (state == State.DASH or state == State.BACKSTEP) and state_frame < step_move:
-		var fade := 1.0 - float(state_frame) / step_move
+	var step_frame := state_frame - (DASH_WINDUP if state == State.DASH else 0)
+	if (state == State.DASH or state == State.BACKSTEP) and step_frame >= 0 and step_frame < step_move:
+		var fade := 1.0 - float(step_frame) / step_move
 		var trail := -facing if state == State.DASH else facing
 		for k in 2:
 			var offset := trail * (24.0 + 22.0 * k)
