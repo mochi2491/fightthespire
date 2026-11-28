@@ -89,6 +89,7 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_ym1xp"]
 script = ExtResource("1_hs388")
+limb_hurtbox = false
 starter_scale = 100
 startup = 9
 active = 5
