@@ -85,6 +85,19 @@ var sub_message := ""
 const COMBO_LINGER := 60
 ## コンボ情報。添字は攻撃側(0: P1, 1: P2)。
 var combo_hits := [0, 0]
+## コンボ補正。始動補正(1発目の技の starter_scale)とヒット数の補正をかけ算する
+## 2発目から1発ごとに減らす割合
+const COMBO_SCALE_STEP := 0.1
+## ヒット数の補正の下限
+const COMBO_SCALE_MIN := 0.3
+## 反応で当てた始動(PUNISH・地上から空中の相手に当てた)は始動補正に足す(%)
+const REACTION_STARTER_BONUS := 10
+## 超必殺技(ゲージを使う技)にかかる補正の下限
+const SUPER_SCALE_MIN := 0.5
+## 今のコンボの始動補正(反応始動の上乗せ込み、1.0 = 100%)
+var combo_starter := [1.0, 1.0]
+## 最後に当てた攻撃にかかった補正(トレーニングで表示する)
+var combo_scale := [1.0, 1.0]
 var combo_damage := [0, 0]
 var combo_timer := [0, 0]
 
@@ -452,7 +465,9 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 	var was_stunned := defender.state == Fighter.State.HITSTUN
 	var was_airborne := not defender.is_on_ground()
 	var hp_before := defender.health
-	var blocked := defender.take_hit(data, attacker.facing)
+	var reaction: bool = _in_recovery.get(defender, false) or (was_airborne and attacker.is_on_ground())
+	var damage := _scaled_damage(attacker, data, was_stunned, reaction)
+	var blocked := defender.take_hit(data, attacker.facing, damage)
 	_play_contact_se(data, blocked)
 	_gain_meter(attacker, defender, data, blocked, hp_before - defender.health)
 	# 画面端で下がれない分は攻撃した側が下がる(飛び道具では下がらない)
@@ -513,6 +528,27 @@ func _show_punish(defender: Fighter) -> void:
 	_show_feedback("PUNISH", defender, Color(1.0, 0.5, 0.2))
 
 
+## コンボ補正をかけたダメージ。当たる前に呼ぶ(ガードされたら使われない)。
+## 1発目は補正なしで、その技の始動補正(反応始動なら上乗せ)をこのコンボの倍率として覚える。
+## 2発目以降は 始動補正 × ヒット数の補正(1発ごとに COMBO_SCALE_STEP 減る、下限 COMBO_SCALE_MIN)。
+## 超必殺技は合計の補正が SUPER_SCALE_MIN を下回らない。
+func _scaled_damage(attacker: Fighter, data: MoveData, was_stunned: bool, reaction: bool) -> int:
+	var i := 0 if attacker == p1 else 1
+	var continuing: bool = was_stunned and combo_hits[i] > 0
+	if not continuing:
+		combo_starter[i] = (data.starter_scale + (REACTION_STARTER_BONUS if reaction else 0)) / 100.0
+		combo_scale[i] = 1.0
+		return data.damage
+	var nth: int = combo_hits[i] + 1
+	var scale: float = combo_starter[i] * maxf(1.0 - COMBO_SCALE_STEP * (nth - 1), COMBO_SCALE_MIN)
+	if data.meter_cost > 0:
+		scale = maxf(scale, SUPER_SCALE_MIN)
+	combo_scale[i] = scale
+	if data.damage <= 0:
+		return 0
+	return maxi(roundi(data.damage * scale), 1)
+
+
 ## ヒットを記録する。相手がのけぞり中に当てたらコンボ継続、そうでなければ1ヒット目から。
 func _register_hit(attacker: Fighter, was_stunned: bool, damage: int) -> void:
 	var i := 0 if attacker == p1 else 1
@@ -565,7 +601,9 @@ func _check_projectile_hits() -> void:
 			var punish := target.is_in_recovery()
 			var hp_before := target.health
 			_start_frame_count(a.shooter, target, a.move)
-			var blocked := target.take_hit(a.move, a.direction)
+			var reaction := punish or (not target.is_on_ground() and a.shooter.is_on_ground())
+			var damage := _scaled_damage(a.shooter, a.move, was_stunned, reaction)
+			var blocked := target.take_hit(a.move, a.direction, damage)
 			_play_contact_se(a.move, blocked)
 			target.corner_push = false
 			_gain_meter(a.shooter, target, a.move, blocked, hp_before - target.health)

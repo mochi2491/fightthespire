@@ -70,6 +70,11 @@ func _draw() -> void:
 		var dmg_text := "%d DAMAGE" % main.combo_damage[i]
 		draw_string_outline(font, Vector2(x, 180), dmg_text, align, 400, 22, 6, Color(0, 0, 0, alpha))
 		draw_string(font, Vector2(x, 180), dmg_text, align, 400, 22, Color(1, 1, 1, alpha))
+		if main.training:
+			# トレーニングでは最後の1発にかかったコンボ補正と始動補正を出す
+			var scale_text := "SCALE %d%%  (START %d%%)" % [roundi(main.combo_scale[i] * 100.0), roundi(main.combo_starter[i] * 100.0)]
+			draw_string_outline(font, Vector2(x, 206), scale_text, align, 400, 18, 5, Color(0, 0, 0, alpha))
+			draw_string(font, Vector2(x, 206), scale_text, align, 400, 18, Color(0.75, 0.9, 1.0, alpha))
 
 	# 技の結果(ANTI-AIR など)。ステージ上の位置に出すのでカメラのゆれは無視する
 	if main.feedback_timer > 0:

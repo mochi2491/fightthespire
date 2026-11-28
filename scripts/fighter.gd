@@ -857,8 +857,8 @@ func throw_tech(push_dir: int) -> void:
 	queue_redraw()
 
 
-## 攻撃を受ける。ガードしたら true を返す。
-func take_hit(move: MoveData, from_dir: int) -> bool:
+## 攻撃を受ける。ガードしたら true を返す。damage はコンボ補正をかけたダメージ(-1 なら技のダメージ)。
+func take_hit(move: MoveData, from_dir: int, damage := -1) -> bool:
 	if state == State.KO:
 		return false
 	var crushed := false
@@ -880,7 +880,7 @@ func take_hit(move: MoveData, from_dir: int) -> bool:
 	_jumping = false
 	# ガードブレイクした攻撃はダメージ無し(のけぞりだけ)
 	if not crushed:
-		health = maxi(health - move.damage, 0)
+		health = maxi(health - (move.damage if damage < 0 else damage), 0)
 		health_changed.emit(health, max_health)
 	current_attack = ""
 	cancel_window = 0

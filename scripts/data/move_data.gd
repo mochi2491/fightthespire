@@ -38,6 +38,8 @@ extends Resource
 @export_enum("Light", "Medium", "Heavy", "Special") var strength: int = 0
 ## ガードされたときに相手のガード耐久値を削る量。-1 なら技の強さで決まる(弱50 / 中80 / 強120 / 必殺技150)
 @export var guard_damage := -1
+## 始動補正(%)。この技がコンボの1発目のとき、2発目以降のダメージにかける倍率。技ごとに決める
+@export var starter_scale := 100
 ## 当たると相手を浮かせてダウンさせる(空中の相手に当てた攻撃は常にダウン)
 @export var knockdown := false
 ## 当たった(ガードされた)後に必殺技でキャンセルできる

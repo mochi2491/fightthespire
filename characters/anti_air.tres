@@ -5,6 +5,7 @@
 
 [sub_resource type="Resource" id="Resource_4ea3g"]
 script = ExtResource("1_hs388")
+starter_scale = 100
 startup = 8
 active = 6
 recovery = 10
@@ -32,6 +33,7 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_6fmri"]
 script = ExtResource("1_hs388")
+starter_scale = 70
 startup = 5
 active = 6
 recovery = 6
@@ -59,6 +61,7 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_k3umh"]
 script = ExtResource("1_hs388")
+starter_scale = 85
 startup = 6
 active = 5
 recovery = 8
@@ -86,6 +89,7 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_ym1xp"]
 script = ExtResource("1_hs388")
+starter_scale = 100
 startup = 9
 active = 5
 recovery = 20
@@ -113,6 +117,7 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_rh6k8"]
 script = ExtResource("1_hs388")
+starter_scale = 70
 startup = 4
 active = 3
 recovery = 9
@@ -140,6 +145,7 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_mux80"]
 script = ExtResource("1_hs388")
+starter_scale = 85
 startup = 6
 active = 3
 recovery = 13
@@ -167,6 +173,7 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_qpdqs"]
 script = ExtResource("1_hs388")
+starter_scale = 100
 startup = 12
 active = 2
 recovery = 25
@@ -194,6 +201,7 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_kegy2"]
 script = ExtResource("1_hs388")
+starter_scale = 100
 startup = 14
 active = 0
 recovery = 34
@@ -221,6 +229,7 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_4ygnt"]
 script = ExtResource("1_hs388")
+starter_scale = 100
 startup = 5
 active = 8
 recovery = 32
@@ -248,6 +257,7 @@ air_hit_label = "ANTI-AIR"
 
 [sub_resource type="Resource" id="Resource_0pcos"]
 script = ExtResource("1_hs388")
+starter_scale = 100
 startup = 14
 active = 4
 recovery = 14
@@ -275,6 +285,7 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_2fmul"]
 script = ExtResource("1_hs388")
+starter_scale = 100
 startup = 10
 active = 4
 recovery = 22
@@ -302,6 +313,7 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_mw8nc"]
 script = ExtResource("1_hs388")
+starter_scale = 70
 startup = 4
 active = 3
 recovery = 9
@@ -329,6 +341,7 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_hs388"]
 script = ExtResource("1_hs388")
+starter_scale = 85
 startup = 7
 active = 3
 recovery = 14
@@ -356,6 +369,7 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_lc2a1"]
 script = ExtResource("1_hs388")
+starter_scale = 70
 startup = 6
 active = 2
 recovery = 12
@@ -384,6 +398,7 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_lc3b2"]
 script = ExtResource("1_hs388")
+starter_scale = 70
 startup = 9
 active = 3
 recovery = 24
@@ -412,6 +427,7 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_mcl5c"]
 script = ExtResource("1_hs388")
+starter_scale = 85
 startup = 7
 active = 3
 recovery = 11
@@ -440,6 +456,7 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_sp1pj"]
 script = ExtResource("1_hs388")
+starter_scale = 100
 startup = 8
 active = 1
 recovery = 32
@@ -470,6 +487,7 @@ air_hit_label = ""
 
 [sub_resource type="Resource" id="Resource_sp3aa"]
 script = ExtResource("1_hs388")
+starter_scale = 100
 startup = 4
 active = 10
 recovery = 45
