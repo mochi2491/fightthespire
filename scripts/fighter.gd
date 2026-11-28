@@ -74,13 +74,18 @@ const RAPID_CANCEL_MAX := 3
 ## 投げに切り替えられる技(弱・中の通常技の出始め)
 const THROW_CONVERTIBLE := ["stand_light", "crouch_light", "stand_medium", "stand_medium_close", "crouch_medium"]
 ## ステップ(全キャラ共通): 同じ方向を DASH_TAP_WINDOW 以内に2回入れる。前なら前ステップ、後ろならバックステップ。
-## 途中で止められず、無敵は無い。前半の *_MOVE_FRAMES だけ動き、残りは止まっている。
+## 途中で止められず、無敵は無い。
 const DASH_TAP_WINDOW := 12
 const DASH_FRAMES := 18
-## 前ステップは踏み出しの瞬間が一番速く、DASH_MOVE_FRAMES かけて止まるまで減速する(メリハリを付けるため)。
-## 進む距離 = DASH_SPEED ÷ 60 × (DASH_MOVE_FRAMES + 1) ÷ 2(今は約 140)
-const DASH_MOVE_FRAMES := 10
+## 前ステップは踏み出しの瞬間が一番速く(DASH_SPEED)、急に減速したあと、最後のフレームまで少しずつ進み続ける
+## (止まって待つ時間が無く、着いた瞬間に動ける見た目にするため)。約 137 進む。
+## 速さ = DASH_SPEED × (DASH_GLIDE + (1 - DASH_GLIDE) × (1 - 経過 / DASH_FRAMES) ^ DASH_EASE_POWER)
 const DASH_SPEED := 1500.0
+const DASH_EASE_POWER := 4.0
+## 終わり際も進み続ける速さ(踏み出しの速さに対する割合)
+const DASH_GLIDE := 0.1
+## 前ステップの残像を出すフレーム数
+const DASH_TRAIL_FRAMES := 10
 const BACKSTEP_FRAMES := 22
 ## バックステップも前ステップと同じく、踏み出しが一番速く BACKSTEP_MOVE_FRAMES かけて減速する(約 120 下がる)
 const BACKSTEP_MOVE_FRAMES := 11
@@ -273,7 +278,8 @@ func tick(delta: float) -> void:
 				actionable = true
 				_update_ground()
 		State.DASH:
-			velocity.x = facing * DASH_SPEED * maxf(1.0 - float(state_frame) / DASH_MOVE_FRAMES, 0.0)
+			var t := float(state_frame) / DASH_FRAMES
+			velocity.x = facing * DASH_SPEED * (DASH_GLIDE + (1.0 - DASH_GLIDE) * pow(maxf(1.0 - t, 0.0), DASH_EASE_POWER))
 			if state_frame >= DASH_FRAMES:
 				_to_neutral()
 				actionable = true
@@ -1031,7 +1037,7 @@ func _draw() -> void:
 		return
 
 	# ステップの踏み出し: 動いてきた側に残像を残す(前ステップは後ろ、バックステップは前)
-	var step_move := DASH_MOVE_FRAMES if state == State.DASH else BACKSTEP_MOVE_FRAMES
+	var step_move := DASH_TRAIL_FRAMES if state == State.DASH else BACKSTEP_MOVE_FRAMES
 	if (state == State.DASH or state == State.BACKSTEP) and state_frame < step_move:
 		var fade := 1.0 - float(state_frame) / step_move
 		var trail := -facing if state == State.DASH else facing
