@@ -181,6 +181,8 @@ var corner_push := false
 var _pushback := 0.0
 ## 自分でジャンプしている間(着地するか食らうまで)は JUMP_GRAVITY を使う
 var _jumping := false
+## 飛び上がる技で着地してからの残りの硬直(-1 ならまだ着地していない)
+var _rise_landing_left := -1
 
 ## ボタン名 -> 先行入力の残りフレーム
 var _buffer := {}
@@ -447,6 +449,20 @@ func _update_attack() -> void:
 	if m.projectile and state_frame == maxi(m.first_active_frame(), 1):
 		var spawn := position + Vector2(m.projectile_offset.x * facing, m.projectile_offset.y)
 		projectile_fired.emit(self, spawn, facing, m)
+	# 飛び上がる技: 攻撃判定が出るフレームに飛び上がり、着地して landing_recovery たったら動ける
+	if m.rise_velocity > 0.0:
+		if state_frame == m.first_active_frame() and is_on_ground():
+			velocity = Vector2(facing * m.rise_forward, -m.rise_velocity)
+			_jumping = true
+		if _rise_landing_left < 0:
+			return
+		_rise_landing_left -= 1
+		if _rise_landing_left <= 0:
+			current_attack = ""
+			_to_neutral()
+			actionable = true
+			_update_ground()
+		return
 	if state_frame >= m.total_frames():
 		current_attack = ""
 		if is_on_ground():
@@ -616,6 +632,7 @@ func _start_attack(attack_name: String) -> void:
 		return
 	current_attack = attack_name
 	attack_serial += 1
+	_rise_landing_left = -1
 	_rapid_count = 1
 	attack_has_hit = false
 	cancel_window = 0
@@ -658,8 +675,18 @@ func _apply_physics(delta: float) -> void:
 func _on_land() -> void:
 	_jumping = false
 	match state:
-		State.JUMP, State.ATTACK:
-			# 空中攻撃は着地でキャンセル
+		State.ATTACK:
+			velocity.x = 0.0
+			var m := current_move()
+			if m != null and m.rise_velocity > 0.0:
+				# 飛び上がる技は着地の硬直に入る
+				_rise_landing_left = m.landing_recovery
+			elif current_attack.begins_with("air_"):
+				# 空中攻撃は着地でキャンセル
+				current_attack = ""
+				_to_neutral()
+			# 空中でキャンセルして出した必殺技・超必殺技は、着地してもそのまま続く
+		State.JUMP:
 			current_attack = ""
 			velocity.x = 0.0
 			_to_neutral()
@@ -769,6 +796,38 @@ func is_hitbox_active() -> bool:
 	if m == null or m.projectile:
 		return false
 	return m.is_active_at(state_frame)
+
+
+## 空中攻撃として扱うか(空中にいて、空中の通常技を出しているか何もしていない)。
+## 飛び上がる技や空中でキャンセルした必殺技は、地上の技として扱う(当身で取れる・空中攻撃への無敵が効かない)
+func attacks_from_air() -> bool:
+	if is_on_ground():
+		return false
+	return state != State.ATTACK or current_attack.begins_with("air_")
+
+
+## 技が終わって動けるようになるまでの残りフレーム(技を出していなければ 0)。飛び上がる技は着地までの見込みを含む
+func attack_frames_left() -> int:
+	if state != State.ATTACK:
+		return 0
+	var m := current_move()
+	if m == null:
+		return 0
+	if m.rise_velocity > 0.0:
+		if _rise_landing_left >= 0:
+			return _rise_landing_left + hitstop
+		var air := 0
+		if is_on_ground():
+			# まだ飛び上がっていない: 飛び上がるまで + 滞空
+			air = m.first_active_frame() - state_frame + int(ceil(2.0 * m.rise_velocity / JUMP_GRAVITY * 60.0))
+		else:
+			# 落ちるまでの見込み
+			var g := JUMP_GRAVITY if _jumping else GRAVITY
+			var h := ground_y - position.y
+			var vy := velocity.y
+			air = int(ceil((vy + sqrt(vy * vy + 2.0 * g * h)) / g * 60.0))
+		return air + m.landing_recovery + hitstop
+	return m.total_frames() - state_frame + hitstop
 
 
 ## 今、空中攻撃に対して無敵か(対空技の出始めなど)

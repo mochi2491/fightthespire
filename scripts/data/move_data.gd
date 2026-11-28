@@ -56,6 +56,13 @@ extends Resource
 @export_group("Movement")
 ## 発生〜判定持続の間、前に進む速さ(突進技用)
 @export var advance_speed := 0.0
+## 飛び上がる技(対空必殺技など)。攻撃判定が出るフレームに、この速さで上に飛び上がる(0 なら飛ばない)。
+## 飛び上がる技は硬直(recovery)を使わず、着地してから landing_recovery の間動けない
+@export var rise_velocity := 0.0
+## 飛び上がるときの前に進む速さ
+@export var rise_forward := 0.0
+## 飛び上がる技の着地の硬直(フレーム)
+@export var landing_recovery := 0
 
 @export_group("Invincibility")
 ## 空中攻撃に対して無敵になるフレームの範囲(state_frame の値、両端を含む)。

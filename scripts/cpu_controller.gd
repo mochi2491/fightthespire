@@ -323,8 +323,7 @@ func _try_punish(opp: Fighter, dist: float, from_block: bool) -> bool:
 ## 相手の硬直の残り(フレーム)
 func _recovery_left(opp: Fighter) -> int:
 	if opp.state == Fighter.State.ATTACK:
-		var m := opp.current_move()
-		return m.total_frames() - opp.state_frame + opp.hitstop if m != null else 0
+		return opp.attack_frames_left()
 	if opp.state == Fighter.State.PARRY:
 		return Fighter.PARRY_ACTIVE + Fighter.PARRY_RECOVERY - opp.state_frame + opp.hitstop
 	return 0

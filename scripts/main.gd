@@ -398,7 +398,7 @@ func _check_hits() -> void:
 
 ## 当身で取れるか: 取れる時間内で、投げ(ガード不能)でも空中攻撃でもない
 func _can_parry(defender: Fighter, attacker: Fighter, data: MoveData) -> bool:
-	return defender.is_parrying() and data.guard != "unblockable" and attacker.is_on_ground()
+	return defender.is_parrying() and data.guard != "unblockable" and not attacker.attacks_from_air()
 
 
 ## 当身で打撃を取った: 攻撃側の技は当たらなかったことになり(キャンセルもできない)、暗転する。
@@ -483,7 +483,7 @@ func _tech(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 func _hits(attacker: Fighter, defender: Fighter) -> bool:
 	if not attacker.is_hitbox_active():
 		return false
-	if not defender.can_be_hit_by(attacker.get_attack_data(), not attacker.is_on_ground()):
+	if not defender.can_be_hit_by(attacker.get_attack_data(), attacker.attacks_from_air()):
 		return false
 	return attacker.get_hitbox().intersects(defender.get_hurtbox())
 
@@ -494,7 +494,7 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 	var was_stunned := defender.state == Fighter.State.HITSTUN
 	var was_airborne := not defender.is_on_ground()
 	var hp_before := defender.health
-	var reaction: bool = _in_recovery.get(defender, false) or (was_airborne and attacker.is_on_ground())
+	var reaction: bool = _in_recovery.get(defender, false) or (was_airborne and not attacker.attacks_from_air())
 	var damage := _scaled_damage(attacker, data, was_stunned, reaction)
 	var blocked := defender.take_hit(data, attacker.facing, damage)
 	_play_contact_se(data, blocked)
