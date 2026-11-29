@@ -63,6 +63,8 @@ const OPP_HALF_WIDTH := 30.0
 
 # Fighter が読む入力
 var dir := 0
+## true なら dir はガードにだけ使い、歩きやステップには使わない(トレーニングのダミーがその場でガードするため)
+var guard_only := false
 var down := false
 var up := false
 

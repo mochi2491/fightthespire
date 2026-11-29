@@ -58,6 +58,7 @@ func stop_playback() -> void:
 func update(projectiles: Array) -> void:
 	_pressed.clear()
 	dir = 0
+	guard_only = false
 	up = false
 	down = action == Action.CROUCH
 
@@ -75,7 +76,9 @@ func update(projectiles: Array) -> void:
 		return
 
 	if _should_guard() and _threatened(projectiles) and _random_allows(projectiles):
+		# その場でガードする(後ろに歩くと間合いが変わってしまう)
 		dir = -me.facing
+		guard_only = true
 		var opp_move := me.opponent.current_move()
 		if opp_move != null and opp_move.guard == "low":
 			down = true

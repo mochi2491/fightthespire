@@ -338,7 +338,7 @@ func tick(delta: float) -> void:
 # --- 状態ごとの更新 ---
 
 func _update_ground() -> void:
-	var dir := _input_dir()
+	var dir := _move_dir()
 	var down := _input_down()
 	if _buffered("super"):
 		_consume("super")
@@ -625,7 +625,7 @@ func _pair_pressed(a: String, b: String) -> bool:
 
 ## 同じ方向を2回入れたらステップの入力にする(動けるようになる INPUT_BUFFER 前まで受け付ける)
 func _update_taps() -> void:
-	var d := _input_dir()
+	var d := _move_dir()
 	if _tap_timer > 0:
 		_tap_timer -= 1
 	if _step_timer > 0:
@@ -765,6 +765,11 @@ func _input_dir() -> int:
 	if not _has_keys():
 		return 0
 	return int(signf(Input.get_axis(_prefix + "left", _prefix + "right")))
+
+
+## 歩きとステップに使うレバー(その場でガードしているダミーは 0)
+func _move_dir() -> int:
+	return 0 if cpu and cpu.guard_only else _input_dir()
 
 
 func _input_down() -> bool:
