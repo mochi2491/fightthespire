@@ -339,6 +339,8 @@ func _reach(m: MoveData) -> float:
 	if m.advance_speed > 0.0:
 		# 飛び上がる技は、地上を進むのは飛び上がるまで
 		var frames := m.first_active_frame() if m.rise_velocity > 0.0 else m.startup + m.active
+		if m.advance_with_hitbox:
+			frames = m.active
 		reach += m.advance_speed * frames / 60.0
 	if m.projectile:
 		reach = 2000.0

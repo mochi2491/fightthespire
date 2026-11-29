@@ -65,6 +65,8 @@ enum PunishReaction { NONE, CRUMPLE, LAUNCH, BLOWBACK }
 @export_group("Movement")
 ## 発生〜判定持続の間、前に進む速さ(突進技用)
 @export var advance_speed := 0.0
+## true なら、攻撃判定が出てから前に進む(出始めはその場で溜める)。false なら出始めから進む
+@export var advance_with_hitbox := false
 ## 相手に密着するまで前に詰める技(5弱の2・3段目など)。攻撃判定が出るフレームに密着するように、距離に合わせて速さが変わる
 @export var close_in := false
 ## 飛び上がる技(対空必殺技など)。攻撃判定が出るフレームに、この速さで上に飛び上がる(0 なら飛ばない)。
@@ -139,6 +141,11 @@ func first_active_frame() -> int:
 
 func last_active_frame() -> int:
 	return startup + active - 2
+
+
+## 前に進む技で、今進んでいるフレームか
+func is_advancing_at(frame: int) -> bool:
+	return frame <= last_active_frame() and (not advance_with_hitbox or frame >= first_active_frame())
 
 
 func is_active_at(frame: int) -> bool:

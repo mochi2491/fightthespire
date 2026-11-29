@@ -464,9 +464,9 @@ func _update_attack() -> void:
 			_start_attack(current_attack)
 			_rapid_count = count + 1
 			return
-	# 突進技: 発生〜判定持続の間は前に進む
+	# 突進技: 出始め(advance_with_hitbox なら攻撃判定が出てから)〜判定持続の間は前に進む
 	if m.advance_speed != 0.0 and is_on_ground():
-		velocity.x = facing * m.advance_speed if state_frame <= m.last_active_frame() else 0.0
+		velocity.x = facing * m.advance_speed if m.is_advancing_at(state_frame) else 0.0
 	if m.close_in and is_on_ground():
 		velocity.x = _close_in_speed(m)
 	if m.projectile and state_frame == maxi(m.first_active_frame(), 1):
@@ -1162,15 +1162,16 @@ func _draw_rush(col: Color) -> void:
 		Vector2(-30, 0), Vector2(30, 0),
 		Vector2(30 + top_x, -118), Vector2(-30 + top_x, -118),
 	])
-	# 残像(後ろに3つ、だんだん薄く)
-	for k in range(3, 0, -1):
+	# 残像(後ろに3つ、だんだん薄く)と風の線は、進んでいる間だけ
+	var moving := m.is_advancing_at(state_frame)
+	for k: int in range(3 if moving else 0, 0, -1):
 		var back := -f * (26.0 * k)
 		var ghost := PackedVector2Array()
 		for pt in body_pts:
 			ghost.append(pt + Vector2(back, 0))
 		draw_colored_polygon(ghost, Color(body_color, 0.14 * (4 - k) / 3.0))
 	# 風の線
-	for i in 4:
+	for i in (4 if moving else 0):
 		var y := -24.0 - i * 26.0
 		var length := 50.0 + 18.0 * ((state_frame + i * 3) % 4)
 		var x0 := -f * (40.0 + 12.0 * (i % 2))

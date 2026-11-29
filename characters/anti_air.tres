@@ -261,9 +261,10 @@ air_hit_label = "ANTI-AIR"
 
 [sub_resource type="Resource" id="Resource_0pcos"]
 script = ExtResource("1_hs388")
+advance_with_hitbox = true
 starter_scale = 100
-startup = 12
-active = 6
+startup = 9
+active = 10
 recovery = 24
 damage = 110
 hitstun = 30
@@ -278,7 +279,7 @@ cancelable = false
 ground_only = false
 hitbox_offset = Vector2(60, -100)
 hitbox_size = Vector2(70, 60)
-advance_speed = 600.0
+advance_speed = 1000.0
 air_invuln_start = 0
 air_invuln_end = 0
 projectile = false
