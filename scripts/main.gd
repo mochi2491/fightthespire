@@ -745,10 +745,15 @@ func shake_screen(strength: float, frames: int) -> void:
 
 
 func _shake_for_contact(stop: int, blocked: bool, data: MoveData) -> void:
-	if blocked:
-		shake_screen(SCREEN_SHAKE_BLOCK_BY_STRENGTH[data.strength], stop + 2)
-	else:
-		shake_screen(stop * SCREEN_SHAKE_HIT_PER_STOP, stop + 6)
+	# 技に設定があればその値、無ければ(-1)共通の決め方
+	var strength: float = data.block_shake if blocked else data.hit_shake
+	var frames: int = data.block_shake_frames if blocked else data.hit_shake_frames
+	if strength < 0.0:
+		strength = SCREEN_SHAKE_BLOCK_BY_STRENGTH[data.strength] if blocked else stop * SCREEN_SHAKE_HIT_PER_STOP
+	if frames < 0:
+		frames = stop + (2 if blocked else 6)
+	if strength > 0.0 and frames > 0:
+		shake_screen(strength, frames)
 
 
 ## 超必殺技の暗転: 両者を止め、背景を暗くする(暗転中に押したボタンは先行入力として残る)

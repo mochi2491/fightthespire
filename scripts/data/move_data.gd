@@ -96,6 +96,16 @@ enum PunishReaction { NONE, CRUMPLE, LAUNCH, BLOWBACK }
 ## 超必殺技をキャンセルで出せる技。Normal: 必殺技キャンセルできる通常技から / Special: 必殺技から
 @export_enum("Normal", "Special") var super_cancel_from := 0
 
+@export_group("Screen Shake")
+## 当たったときの画面の揺れの幅(px)。-1 ならヒットストップから決まる(ヒットストップ × 0.6)。0 なら揺れない
+@export var hit_shake := -1.0
+## 当たったときに画面が揺れる長さ(フレーム)。-1 ならヒットストップ + 6
+@export var hit_shake_frames := -1
+## ガードされたときの画面の揺れの幅(px)。-1 なら技の強さで決まる(弱 2 / 中 5 / 強 8 / 必殺技 2)。0 なら揺れない
+@export var block_shake := -1.0
+## ガードされたときに画面が揺れる長さ(フレーム)。-1 ならガードストップ + 2
+@export var block_shake_frames := -1
+
 @export_group("Punish")
 ## パニッシュ(相手の硬直中に当てた)ときの特別なやられ。None なら普段と同じ。
 ## Crumple: 膝から崩れ、punish_stun の間追撃でき、そのあとダウン(地上の相手だけ。空中の相手には普段と同じ)
