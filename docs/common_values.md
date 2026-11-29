@@ -89,6 +89,7 @@
 | 攻撃を当てたとき | 与えたダメージの 1/10 | `Fighter.METER_HIT_RATIO` |
 | 攻撃をガードさせたとき | 技のダメージの 1/20 | `Fighter.METER_BLOCK_RATIO` |
 | 攻撃を食らったとき | 受けたダメージの 1/10 | `Fighter.METER_DAMAGE_TAKEN_RATIO` |
+| 当身で飛び道具を取ったとき(仮) | 20 | `Fighter.METER_PARRY_PROJECTILE` |
 | 試合開始時 | 0(ラウンドをまたいで持ち越す) | `main.gd` の `_start_round()` |
 
 ## コンボ補正(仮)

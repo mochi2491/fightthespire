@@ -677,6 +677,7 @@ func _check_projectile_hits() -> void:
 		# 当身で飛び道具を取ったら弾が消える(暗転はしない)
 		if target.is_parrying() and a.get_hitbox().intersects(target.get_hurtbox()):
 			target.on_parry()
+			target.add_meter(Fighter.METER_PARRY_PROJECTILE)
 			_show_feedback("PARRY", target, Color(0.6, 1.0, 1.0))
 			a.queue_free()
 			continue

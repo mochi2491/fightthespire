@@ -127,6 +127,8 @@ const METER_WALK_GAIN := 0.25
 const METER_HIT_RATIO := 0.1
 const METER_BLOCK_RATIO := 0.05
 const METER_DAMAGE_TAKEN_RATIO := 0.1
+## 当身で飛び道具を取ったとき(1発ごと)
+const METER_PARRY_PROJECTILE := 20.0
 ## ガードさせたときのノックバック(ガードバック)の倍率。技の強さ(弱 / 中 / 強 / 必殺技)ごと
 const BLOCK_PUSH_SCALE := [0.7, 1.0, 1.3, 0.7]
 const TECH_PUSH := 840.0
