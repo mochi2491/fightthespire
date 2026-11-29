@@ -27,6 +27,12 @@ const CONFIRM_CHANCE := 0.85
 const TECH_CHANCE := 0.4
 ## ゲージがあるとき、コンボの締めに超必殺技を使う確率
 const SUPER_CHANCE := 0.7
+## 起き上がりで後ろ / 前に移動する確率(残りはその場)。
+## 後ろが画面端に近くて下がれないときは、後ろの分も前にする
+const WAKEUP_BACK_CHANCE := 0.3
+const WAKEUP_FORWARD_CHANCE := 0.25
+## 後ろの壁までこれより近ければ、後ろには下がれないとみなす
+const WAKEUP_WALL_DIST := 60.0
 ## ガード耐久値がこの割合より少ないと、近くで攻められたときにガードを避けて逃げようとする
 const GUARD_LOW_RATIO := 0.35
 ## 飛び道具に反応する距離と、ジャンプで避けられる最短距離
@@ -94,6 +100,9 @@ var _hold_serial := -1
 var _aa_strong := false
 ## 掴まれたときに投げ抜けするか決めたか
 var _tech_decided := false
+## 起き上がる方向(相手に対して 1 = 前、-1 = 後ろ、0 = その場)。ダウンするたびに決める
+var _wakeup_choice := 0
+var _wakeup_decided := false
 ## 直前に自分の攻撃がガードされたときの技(動けるようになったら攻め続けるか守るか決める)
 var _blocked_move := ""
 ## 直前にガードした相手の攻撃(動けるようになった瞬間に反撃を狙う)
@@ -122,6 +131,7 @@ func reset() -> void:
 	_followup_serial = -1
 	_hold_serial = -1
 	_tech_decided = false
+	_wakeup_decided = false
 	_blocked_move = ""
 	_just_blocked = false
 
@@ -144,6 +154,10 @@ func update(projectiles: Array) -> void:
 		_tech_decided = false
 	if me.state == Fighter.State.BLOCKSTUN:
 		_just_blocked = true
+	if me.state == Fighter.State.DOWN:
+		_while_down(opp)
+		return
+	_wakeup_decided = false
 
 	# 予定した入力(ステップなど)があれば、それを1フレーム分進める
 	if not _macro.is_empty():
@@ -279,6 +293,23 @@ func _while_grabbed() -> void:
 	if _rng.randf() < TECH_CHANCE:
 		_press("light")
 		_press("medium")
+
+
+## ダウン中: どちらに起き上がるか決めて、起き上がるときにレバーを入れておく
+func _while_down(opp: Fighter) -> void:
+	_macro.clear()
+	down = false
+	var toward := 1 if opp.position.x > me.position.x else -1
+	if not _wakeup_decided:
+		_wakeup_decided = true
+		_wakeup_choice = 0
+		var r := _rng.randf()
+		if r < WAKEUP_FORWARD_CHANCE:
+			_wakeup_choice = 1
+		elif r < WAKEUP_FORWARD_CHANCE + WAKEUP_BACK_CHANCE:
+			var room := me.position.x - me.stage_left if toward > 0 else me.stage_right - me.position.x
+			_wakeup_choice = 1 if room < WAKEUP_WALL_DIST else -1
+	dir = _wakeup_choice * toward
 
 
 ## ジャンプ中: 飛び込みなら降りながら近づいたところでj強
