@@ -571,6 +571,8 @@ func _start_super(move_name: String) -> void:
 
 
 func _start_parry() -> void:
+	# 起き上がった直後の投げ無敵は、当身を出すと無くなる(起き上がりの当身は投げに負ける)
+	_throw_invuln = 0
 	crouched = false
 	velocity.x = 0.0
 	_set_state(State.PARRY)
