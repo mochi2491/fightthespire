@@ -27,6 +27,12 @@ const CONFIRM_CHANCE := 0.85
 const TECH_CHANCE := 0.4
 ## ゲージがあるとき、コンボの締めに超必殺技を使う確率
 const SUPER_CHANCE := 0.7
+## 起き攻めで、相手が後ろに起き上がると読んで前ステップで追いかける確率
+const OKI_CHASE_CHANCE := 0.4
+## 追いかける前ステップを始めるタイミング(相手が起き上がり始める何フレーム前か。入力の3フレームを含む)
+const OKI_CHASE_LEAD := 8
+## 後ろに起き上がったのが見えたあと、これより離れていたら前ステップで追う
+const OKI_LATE_CHASE_DIST := 100.0
 ## 起き上がりで後ろ / 前に移動する確率(残りはその場)。
 ## 後ろが画面端に近くて下がれないときは、後ろの分も前にする
 const WAKEUP_BACK_CHANCE := 0.3
@@ -103,6 +109,9 @@ var _tech_decided := false
 ## 起き上がる方向(相手に対して 1 = 前、-1 = 後ろ、0 = その場)。ダウンするたびに決める
 var _wakeup_choice := 0
 var _wakeup_decided := false
+## 起き攻めで追いかけると決めたか。相手がダウンするたびに決める
+var _oki_decided := false
+var _oki_chase := false
 ## 直前に自分の攻撃がガードされたときの技(動けるようになったら攻め続けるか守るか決める)
 var _blocked_move := ""
 ## 直前にガードした相手の攻撃(動けるようになった瞬間に反撃を狙う)
@@ -132,6 +141,7 @@ func reset() -> void:
 	_hold_serial = -1
 	_tech_decided = false
 	_wakeup_decided = false
+	_oki_decided = false
 	_blocked_move = ""
 	_just_blocked = false
 
@@ -154,6 +164,8 @@ func update(projectiles: Array) -> void:
 		_tech_decided = false
 	if me.state == Fighter.State.BLOCKSTUN:
 		_just_blocked = true
+	if opp.state != Fighter.State.DOWN and opp.state != Fighter.State.WAKEUP:
+		_oki_decided = false
 	if me.state == Fighter.State.DOWN:
 		_while_down(opp)
 		return
@@ -219,7 +231,7 @@ func update(projectiles: Array) -> void:
 			return
 	# 4. 相手がダウン中: 起き攻め
 	if opp.state == Fighter.State.DOWN or opp.state == Fighter.State.WAKEUP:
-		_okizeme(opp, dist)
+		_okizeme(seen, opp, dist)
 		return
 	# 5. 立ち回り
 	_neutral(opp, dist)
@@ -520,9 +532,35 @@ func _pressure(dist: float) -> void:
 
 
 ## 起き攻め: 近づいて、起き上がりの瞬間に技が当たるように重ねる(下段・中段・投げ)か、様子を見る
-func _okizeme(opp: Fighter, dist: float) -> void:
+func _okizeme(seen: Dictionary, opp: Fighter, dist: float) -> void:
 	if opp.state == Fighter.State.DOWN and _plan.begins_with("oki"):
 		_plan = ""
+	if not _oki_decided:
+		_oki_decided = true
+		_oki_chase = _rng.randf() < OKI_CHASE_CHANCE
+	if _oki_chase and opp.state == Fighter.State.DOWN:
+		# 後ろに起き上がると読んで、起き上がる直前に前ステップを入れる
+		# (その場なら密着で止まり、最速の技を重ねる)
+		if Fighter.DOWN_FRAMES - opp.state_frame == OKI_CHASE_LEAD and dist < 170.0:
+			_step(true)
+			return
+	elif _oki_chase and opp.state == Fighter.State.WAKEUP and dist <= 85.0 and not _plan.begins_with("oki"):
+		# 追いついた: 間に合う速い技か投げを重ねるか、様子を見る
+		_plan = "oki_done"
+		var pick := _rng.randf()
+		if pick < 0.5:
+			_do_move("light", 0, true)
+			_plan = "oki_done"
+		elif pick < 0.8:
+			_throw()
+			_plan = "oki_done"
+		else:
+			_start_guard(_rng.randf() < 0.5, 20)
+		return
+	elif seen["roll_away"] and dist > OKI_LATE_CHASE_DIST:
+		# 後ろに起き上がったのが見えた: 重ねるのは間に合わないので、前ステップで追って攻めを続ける
+		_step(true)
+		return
 	if dist > 85.0:
 		dir = me.facing
 		down = false
@@ -715,6 +753,9 @@ func _throw() -> void:
 func _step(forward: bool) -> void:
 	var d := me.facing if forward else -me.facing
 	_macro = [{"dir": d}, {"dir": 0}, {"dir": d}, {"dir": 0}]
+	if me._prev_dir == d:
+		# その方向に歩いている途中なら、一度離してから2回入れる
+		_macro.push_front({"dir": 0})
 	_plan = "wait"
 	_plan_timer = _rng.randi_range(2, 8)
 	_run_macro()
@@ -755,4 +796,6 @@ func _snapshot(f: Fighter) -> Dictionary:
 		"serial": f.attack_serial,
 		"airborne": not f.is_on_ground(),
 		"recovery": f.is_in_recovery(),
+		# 起き上がりで、こちらから離れる方向に動いているか
+		"roll_away": f.state == Fighter.State.WAKEUP and f._wakeup_dir != 0 and not f._wakeup_swap and f._wakeup_dir == int(signf(f.position.x - me.position.x)),
 	}
