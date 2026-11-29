@@ -7,6 +7,9 @@ extends CpuController
 
 enum Action { STAND, CROUCH, JUMP }
 enum Guard { NONE, ALL, AFTER_HIT, RANDOM }
+## 起き上がる方向。メニューの並び順と同じ
+enum WakeupDir { STAY, BACK, FORWARD, RANDOM }
+const WAKEUP_DIR_NAMES := ["その場", "後ろ", "前", "ランダム"]
 ## ガード後・起き上がりに出す行動。メニューの並び順と同じ
 enum Reversal { NONE, PARRY, STAND_LIGHT, CROUCH_LIGHT, THROW, SPECIAL_FORWARD, SUPER_FORWARD, JUMP, BACKSTEP, RECORDING }
 const REVERSAL_NAMES := ["なし", "当身", "5弱", "2弱", "投げ", "前+必殺技", "3本版超必殺技", "ジャンプ", "バックステップ", "録画を再生"]
@@ -21,10 +24,14 @@ var action := Action.STAND
 var guard := Guard.NONE
 var after_block := Reversal.NONE
 var on_wakeup := Reversal.NONE
+var wakeup_dir := WakeupDir.STAY
 ## 録画した入力(main.gd が持つものを共有する)。1フレーム = {"d": 向きに対する前後(1 = 前), "dn": 下, "u": 上, "p": 押したボタン}
 var recording: Array = []
 
 var _after_hit_timer := 0
+## 今のダウンで起き上がる方向(1 = 前、-1 = 後ろ、0 = その場)。ダウンするたびに決める
+var _roll := 0
+var _roll_decided := false
 ## ランダムガード: 攻撃(相手の技 / 飛び道具)ごとに、ガードするかを半々で決めて覚えておく
 const RANDOM_GUARD_CHANCE := 0.5
 var _random_choice := {}
@@ -38,6 +45,7 @@ func reset() -> void:
 	_after_hit_timer = 0
 	_play_index = -1
 	_random_choice.clear()
+	_roll_decided = false
 
 
 func is_playing() -> bool:
@@ -72,6 +80,11 @@ func update(projectiles: Array) -> void:
 	elif _after_hit_timer > 0:
 		_after_hit_timer -= 1
 
+	if me.state == Fighter.State.DOWN:
+		_hold_wakeup_dir()
+		return
+	_roll_decided = false
+
 	if _try_reversal():
 		return
 
@@ -88,6 +101,22 @@ func update(projectiles: Array) -> void:
 
 	if action == Action.JUMP:
 		up = true
+
+
+## ダウン中: 起き上がる方向にレバーを入れておく
+func _hold_wakeup_dir() -> void:
+	if not _roll_decided:
+		_roll_decided = true
+		match wakeup_dir:
+			WakeupDir.BACK:
+				_roll = -1
+			WakeupDir.FORWARD:
+				_roll = 1
+			WakeupDir.RANDOM:
+				_roll = _rng.randi_range(-1, 1)
+			_:
+				_roll = 0
+	dir = _roll * (1 if me.opponent.position.x > me.position.x else -1)
 
 
 func _play_frame() -> void:
@@ -130,7 +159,8 @@ func _try_reversal() -> bool:
 	if f.get("play", false):
 		start_playback(false)
 		return true
-	dir = int(f.get("d", 0)) * me.facing
+	# 起き上がりで位置が入れ替わることがあるので、向きではなく相手のいる方を前とする
+	dir = int(f.get("d", 0)) * (1 if me.opponent.position.x > me.position.x else -1)
 	down = f.get("dn", false)
 	up = f.get("u", false)
 	for b: String in f.get("p", []):

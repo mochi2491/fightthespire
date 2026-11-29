@@ -341,6 +341,8 @@ func tick(delta: float) -> void:
 				# 起き上がりが終わったフレームから動ける(無敵が切れるのと同時)。
 				# 動けないのに当たるフレームがあると、そこに崩しを重ねられて確定してしまう。
 				_throw_invuln = WAKEUP_THROW_INVULN
+				# 位置が入れ替わっていたら、最初のフレームの行動から相手の方を向く
+				_face_opponent()
 				_to_neutral()
 				actionable = true
 				_update_ground()

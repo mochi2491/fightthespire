@@ -108,13 +108,14 @@ var dummy_mode := 0
 var dummy_guard := 0
 var dummy_after_block := 0
 var dummy_on_wakeup := 0
+var dummy_wakeup_dir := 0
 var loop_playback := false
 var show_frame_meter := true
 ## 位置リセットで置く場所(0 真ん中 / 1 左端 / 2 右端)
 var reset_position := 0
 
 # トレーニングメニュー(Tab で開閉。開いている間はゲームが止まる)
-enum MenuItem { DUMMY, GUARD, AFTER_BLOCK, WAKEUP, RECORD, PLAY, LOOP, METER, HITBOXES, RESET, QUIT }
+enum MenuItem { DUMMY, GUARD, AFTER_BLOCK, WAKEUP, WAKEUP_DIR, RECORD, PLAY, LOOP, METER, HITBOXES, RESET, QUIT }
 var menu_open := false
 var menu_index := 0
 
@@ -937,6 +938,7 @@ func _apply_dummy() -> void:
 			d.guard = dummy_guard as TrainingDummy.Guard
 			d.after_block = dummy_after_block as TrainingDummy.Reversal
 			d.on_wakeup = dummy_on_wakeup as TrainingDummy.Reversal
+			d.wakeup_dir = dummy_wakeup_dir as TrainingDummy.WakeupDir
 			d.recording = recording
 
 
@@ -1026,6 +1028,7 @@ func menu_lines() -> Array:
 		["ダミーのガード", DUMMY_GUARD_NAMES[dummy_guard]],
 		["ガード後の行動", TrainingDummy.REVERSAL_NAMES[dummy_after_block]],
 		["起き上がりの行動", TrainingDummy.REVERSAL_NAMES[dummy_on_wakeup]],
+		["起き上がりの方向", TrainingDummy.WAKEUP_DIR_NAMES[dummy_wakeup_dir]],
 		["録画する", "1Pのキーでダミーを操作 / Tab で終わる"],
 		["再生する", "%.1f 秒" % (recording.size() / 60.0) if has_rec else "録画がありません"],
 		["繰り返し再生", "する" if loop_playback else "しない"],
@@ -1069,6 +1072,9 @@ func _update_menu() -> void:
 			_apply_dummy()
 		MenuItem.WAKEUP:
 			dummy_on_wakeup = posmod(dummy_on_wakeup + step, TrainingDummy.REVERSAL_NAMES.size())
+			_apply_dummy()
+		MenuItem.WAKEUP_DIR:
+			dummy_wakeup_dir = posmod(dummy_wakeup_dir + step, TrainingDummy.WAKEUP_DIR_NAMES.size())
 			_apply_dummy()
 		MenuItem.LOOP:
 			loop_playback = not loop_playback
