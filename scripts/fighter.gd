@@ -37,6 +37,9 @@ const PUSH_WIDTH := 60.0
 ## 起き上がりが終わったフレームから、当たるようになると同時に動ける。
 const DOWN_FRAMES := 40
 const WAKEUP_FRAMES := 16
+## 移動起き上がり: 起き上がり始めるときに前か後ろを入れていると、その方向に動きながら起き上がる。
+## 時間と無敵はその場起き上がりと同じ。出だしが一番速く、だんだん減速する
+const WAKEUP_ROLL_SPEED := 750.0
 ## ダウン攻撃で浮く高さ(初速)
 const KNOCKDOWN_LAUNCH := -450.0
 ## 必殺技キャンセル: 攻撃が当たってから(ガードされてから)キャンセルできるフレーム数
@@ -141,6 +144,8 @@ var attack_has_hit := false
 var crouched := false
 ## 着地したらダウンする(ダウン攻撃や空中で食らったとき)
 var knockdown_pending := false
+## 起き上がる方向(0 = その場、1 = 右、-1 = 左)
+var _wakeup_dir := 0
 ## 膝崩れ(パニッシュの特別なやられ)の長さ。0 なら膝崩れではない。のけぞりが終わるとダウンする
 var crumple_frames := 0
 var stun_frames := 0
@@ -315,7 +320,10 @@ func tick(delta: float) -> void:
 		State.DOWN:
 			if state_frame >= DOWN_FRAMES:
 				_set_state(State.WAKEUP)
+				_wakeup_dir = _move_dir()
+				velocity.x = _wakeup_roll_speed()
 		State.WAKEUP:
+			velocity.x = _wakeup_roll_speed()
 			if state_frame >= WAKEUP_FRAMES:
 				# 起き上がりが終わったフレームから動ける(無敵が切れるのと同時)。
 				# 動けないのに当たるフレームがあると、そこに崩しを重ねられて確定してしまう。
@@ -586,6 +594,18 @@ func _start_step(forward: bool) -> void:
 	else:
 		velocity.x = -facing * BACKSTEP_SPEED
 		_set_state(State.BACKSTEP)
+
+
+## 移動起き上がりの速さ。相手に触れたらそこで止まる(押したり、すり抜けたりしない)
+func _wakeup_roll_speed() -> float:
+	if _wakeup_dir == 0:
+		return 0.0
+	var speed := WAKEUP_ROLL_SPEED * maxf(1.0 - float(state_frame) / WAKEUP_FRAMES, 0.0)
+	if opponent != null and absf(opponent.position.y - position.y) < 140.0:
+		var dx := (opponent.position.x - position.x) * _wakeup_dir
+		if dx > 0.0:
+			speed = minf(speed, maxf(dx - PUSH_WIDTH, 0.0) * 60.0)
+	return _wakeup_dir * speed
 
 
 ## 今押したボタンの先行入力の猶予(前ステップ中だけ長い)
