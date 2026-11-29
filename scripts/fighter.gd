@@ -54,7 +54,7 @@ const CANCEL_WINDOW := 14
 const INPUT_BUFFER := 5
 ## 先行入力を受け付けるボタン
 const BUFFERED_BUTTONS := ["light", "medium", "heavy", "special", "system1", "system2"]
-## 当身(Sy。全キャラ共通、ゲージは使わない)。発生 1F(押したフレームから取れる)で PARRY_ACTIVE の間、
+## 当身(前+Sy。全キャラ共通、ゲージは使わない)。発生 1F(押したフレームから取れる)で PARRY_ACTIVE の間、
 ## 地上の打撃(上段・中段・下段)と飛び道具を取る。空中攻撃と投げは取れない。
 ## 取ったらすぐ動けるようになる(ガード硬直が無い)。打撃を取ったときは PARRY_FREEZE の間暗転し、
 ## その間に押したボタンは先行入力として残る。空振りすると PARRY_RECOVERY の間動けない。
@@ -387,7 +387,8 @@ func _update_ground() -> void:
 		_consume("throw")
 		_start_attack("throw")
 		return
-	if _buffered("system1"):
+	# 当身は前+Sy。Sy だけでは出ない(前は出る瞬間のレバー。先行入力の猶予の間に前を入れれば出る)
+	if _buffered("system1") and _input_dir() == facing:
 		_consume("system1")
 		_start_parry()
 		return

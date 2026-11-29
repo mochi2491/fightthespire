@@ -174,7 +174,7 @@ func _try_reversal() -> bool:
 func _reversal_frames(kind: Reversal) -> Array:
 	match kind:
 		Reversal.PARRY:
-			return [{"p": ["system1"]}]
+			return [{"d": 1, "p": ["system1"]}]
 		Reversal.STAND_LIGHT:
 			return [{"p": ["light"]}]
 		Reversal.CROUCH_LIGHT:
