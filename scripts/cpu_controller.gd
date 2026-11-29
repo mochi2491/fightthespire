@@ -27,6 +27,8 @@ const CONFIRM_CHANCE := 0.85
 const TECH_CHANCE := 0.4
 ## ゲージがあるとき、コンボの締めに超必殺技を使う確率
 const SUPER_CHANCE := 0.7
+## 立ち回りの牽制を、届く距離なら足払い(下+Sy)にする確率
+const SWEEP_POKE_CHANCE := 0.3
 ## 起き攻めで、相手が後ろに起き上がると読んで前ステップで追いかける確率
 const OKI_CHASE_CHANCE := 0.4
 ## 追いかける前ステップを始めるタイミング(相手が起き上がり始める何フレーム前か。入力の3フレームを含む)
@@ -68,6 +70,7 @@ const PUNISH_OPTIONS := [
 	["stand_heavy", "heavy", 0, false, 180],
 	["special_forward", "special", 1, false, 140],
 	["special_forward_heavy", "system2", 1, false, 180],
+	["crouch_sweep", "system1", 0, true, 120],
 	["crouch_light", "light", 0, true, 50],
 ]
 ## 相手の食らい判定の半分の幅(届くかの判定に使う)
@@ -635,7 +638,7 @@ func _neutral(opp: Fighter, dist: float) -> void:
 	elif dist > CLOSE_RANGE:
 		var poke_reach := _reach(me.character.get_move("stand_medium"))
 		if dist < poke_reach and r < 0.25:
-			_do_move("medium", 0, _rng.randf() < 0.5)
+			_poke(dist, _rng.randf() < 0.5)
 		elif r < 0.4:
 			_step(true)
 		elif r < 0.5:
@@ -659,7 +662,7 @@ func _neutral(opp: Fighter, dist: float) -> void:
 		elif r < 0.32:
 			_do_move("light", 0, true)
 		elif r < 0.45:
-			_do_move("medium", 0, false)
+			_poke(dist, false)
 		elif r < 0.55 and dist < 90.0:
 			_throw()
 		elif r < 0.8:
@@ -668,6 +671,15 @@ func _neutral(opp: Fighter, dist: float) -> void:
 			_step(false)
 		else:
 			_set_plan("walk_back", 6, 14)
+
+
+## 牽制: 5M か 2M。足払いが届くなら、ときどき足払い
+func _poke(dist: float, crouch: bool) -> void:
+	var sweep := me.character.get_move("crouch_sweep")
+	if sweep != null and dist < _reach(sweep) and _rng.randf() < SWEEP_POKE_CHANCE:
+		_do_move("system1", 0, true)
+	else:
+		_do_move("medium", 0, crouch)
 
 
 func _run_plan() -> void:
