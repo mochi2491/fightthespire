@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CharacterData" load_steps=23 format=3]
+[gd_resource type="Resource" script_class="CharacterData" load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/move_data.gd" id="1_hs388"]
 [ext_resource type="Script" path="res://scripts/data/character_data.gd" id="2_mux80"]
@@ -584,6 +584,23 @@ projectile_size = Vector2(44, 32)
 projectile_offset = Vector2(70, -110)
 air_hit_label = "ANTI-AIR"
 
+[sub_resource type="Resource" id="Resource_swp01"]
+script = ExtResource("1_hs388")
+startup = 10
+active = 3
+recovery = 24
+damage = 80
+hitstun = 20
+blockstun = 14
+knockback = 200.0
+hitstop = 12
+blockstop = 8
+guard = "low"
+strength = 2
+knockdown = true
+hitbox_offset = Vector2(90, -16)
+hitbox_size = Vector2(130, 24)
+
 [resource]
 script = ExtResource("2_mux80")
 display_name = "対空キャラ(仮)"
@@ -599,6 +616,7 @@ moves = {
 "crouch_heavy": SubResource("Resource_ym1xp"),
 "crouch_light": SubResource("Resource_rh6k8"),
 "crouch_medium": SubResource("Resource_mux80"),
+"crouch_sweep": SubResource("Resource_swp01"),
 "throw": SubResource("Resource_qpdqs"),
 "special": SubResource("Resource_kegy2"),
 "special_back": SubResource("Resource_0pcos"),

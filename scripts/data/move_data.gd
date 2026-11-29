@@ -4,7 +4,7 @@ extends Resource
 ## キャラごとの CharacterData.moves に、技名をキーにして登録する。
 ##
 ## 技名(キー)の一覧:
-##   stand_light / stand_medium / stand_heavy / crouch_light / crouch_medium / crouch_heavy
+##   stand_light / stand_medium / stand_heavy / crouch_light / crouch_medium / crouch_heavy / crouch_sweep(下+Sy の足払い)
 ##   stand_light_2 / stand_light_3(5Lの追撃) / stand_medium_close(近距離の5M)
 ##   air_light / air_medium / air_heavy / throw
 ##   special(必殺技) / special_forward(前+LS) / special_down(下+LS) / special_back(後ろ+LS)

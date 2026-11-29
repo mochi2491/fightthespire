@@ -388,6 +388,11 @@ func _update_ground() -> void:
 		_start_attack("throw")
 		return
 	# 当身は前+Sy。Sy だけでは出ない(前は出る瞬間のレバー。先行入力の猶予の間に前を入れれば出る)
+	# 足払いは下+Sy。斜め前下でも足払いが出る(必殺技の方向と同じで、下を優先する)
+	if _buffered("system1") and down and character.has_move("crouch_sweep"):
+		_consume("system1")
+		_start_attack("crouch_sweep")
+		return
 	if _buffered("system1") and _input_dir() == facing:
 		_consume("system1")
 		_start_parry()

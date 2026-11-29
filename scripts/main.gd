@@ -1006,7 +1006,7 @@ func _start_frame_count(attacker: Fighter, defender: Fighter, data: MoveData) ->
 const MOVE_LABELS := {
 	"stand_light": "5L", "stand_light_2": "5L(2段目)", "stand_light_3": "5L(3段目)",
 	"stand_medium": "5M", "stand_medium_close": "近5M", "stand_heavy": "5H",
-	"crouch_light": "2L", "crouch_medium": "2M", "crouch_heavy": "2H",
+	"crouch_light": "2L", "crouch_medium": "2M", "crouch_heavy": "2H", "crouch_sweep": "2Sy",
 	"air_light": "jL", "air_medium": "jM", "air_heavy": "jH", "throw": "投げ",
 	"special": "LS", "special_forward": "前+LS", "special_down": "下+LS", "special_back": "後ろ+LS",
 	"special_heavy": "HS", "special_forward_heavy": "前+HS", "special_down_heavy": "下+HS", "special_back_heavy": "後ろ+HS",
