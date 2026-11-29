@@ -520,8 +520,8 @@ func _apply_hit(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 		_register_hit(attacker, was_stunned, hp_before - defender.health)
 		if punish:
 			_show_punish(defender, data)
-		elif was_airborne and data.air_hit_label != "":
-			_show_feedback(data.air_hit_label, defender, Color(1.0, 0.85, 0.3))
+		else:
+			_show_hit(defender, data, data.air_hit_label if was_airborne else "")
 	# めくりの表示(コンボの2発目以降と、PUNISH・GUARD BREAK が出たときは出さない)
 	if crossed and not was_stunned and (blocked or not punish) and screen_freeze == 0:
 		_show_feedback("CROSS UP", defender, Color(1.0, 0.6, 0.95))
@@ -585,6 +585,15 @@ func _show_punish(defender: Fighter, move: MoveData) -> void:
 		elif defender.wakeup_locked:
 			text = "PUNISH  HARD KNOCKDOWN"
 	_show_feedback(text, defender, Color(1.0, 0.5, 0.2))
+
+
+## PUNISH でないヒットの表示: 技の文字(ANTI-AIR など)と HARD KNOCKDOWN
+func _show_hit(defender: Fighter, move: MoveData, label: String) -> void:
+	var hard := move.hard_knockdown and defender.wakeup_locked and defender.state != Fighter.State.KO
+	if hard:
+		_show_feedback("HARD KNOCKDOWN" if label == "" else label + "  HARD KNOCKDOWN", defender, Color(1.0, 0.5, 0.2))
+	elif label != "":
+		_show_feedback(label, defender, Color(1.0, 0.85, 0.3))
 
 
 ## めくり: 空中攻撃が、地上の相手を飛び越えて裏から当たった(攻撃した側の向きの後ろに相手がいる)
@@ -689,6 +698,8 @@ func _check_projectile_hits() -> void:
 				_register_hit(a.shooter, was_stunned, hp_before - target.health)
 				if punish:
 					_show_punish(target, a.move)
+				else:
+					_show_hit(target, a.move, "")
 			# 撃った側は止めず、食らった側だけ止める
 			var stop: int = a.move.blockstop if blocked else a.move.hitstop
 			if punish and not blocked:

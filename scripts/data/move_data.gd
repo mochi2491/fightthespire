@@ -49,6 +49,8 @@ enum PunishReaction { NONE, CRUMPLE, LAUNCH, BLOWBACK }
 @export var starter_scale := 100
 ## 当たると相手を浮かせてダウンさせる(空中の相手に当てた攻撃は常にダウン)
 @export var knockdown := false
+## true なら、この技でダウンした相手は、次の起き上がりで移動できない(その場起き上がりだけ)
+@export var hard_knockdown := false
 ## 当たった(ガードされた)後に必殺技でキャンセルできる
 @export var cancelable := false
 ## 地上の、踏み込み中・のけぞり中・ガード硬直中でない相手にだけ当たる(崩し用)
@@ -123,7 +125,7 @@ enum PunishReaction { NONE, CRUMPLE, LAUNCH, BLOWBACK }
 @export var punish_damage := 0
 ## パニッシュのときに足すヒットストップ(フレーム)
 @export var punish_hitstop := 0
-## true なら、パニッシュしてダウンした相手は、次の起き上がりで移動できない(その場起き上がりだけ)
+## true なら、パニッシュしたときだけ hard_knockdown と同じになる
 @export var punish_no_roll := false
 
 @export_group("Feedback")

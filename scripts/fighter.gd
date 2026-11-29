@@ -152,7 +152,7 @@ var crouched := false
 var knockdown_pending := false
 ## 起き上がる方向(0 = その場、1 = 右、-1 = 左)
 var _wakeup_dir := 0
-## 次の起き上がりはその場だけ(MoveData.punish_no_roll の技でパニッシュされた)。起き上がり始めたら消える
+## 次の起き上がりはその場だけ(MoveData.hard_knockdown の技か、punish_no_roll の技のパニッシュでダウンした)。起き上がり始めたら消える
 var wakeup_locked := false
 ## 起き上がった直後の投げ無敵の残り(0 なら無し)
 var _throw_invuln := 0
@@ -1184,6 +1184,8 @@ func take_hit(move: MoveData, from_dir: int, damage := -1, punish := false) -> b
 			knockdown_pending = true
 			crouched = false
 			velocity.y = KNOCKDOWN_LAUNCH
+		if move.hard_knockdown and knockdown_pending:
+			wakeup_locked = true
 		if punish:
 			_apply_punish_reaction(move, from_dir)
 	if crushed:
