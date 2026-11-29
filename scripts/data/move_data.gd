@@ -30,7 +30,10 @@ enum PunishReaction { NONE, CRUMPLE, LAUNCH, BLOWBACK }
 @export var hitstun := 15
 ## ガード硬直
 @export var blockstun := 9
+## ヒットバック(当たった相手が下がる速さ)
 @export var knockback := 260.0
+## ガードバック(ガードした相手が下がる速さ)。-1 ならヒットバックから決まる(弱 0.7 / 中 1.0 / 強 1.3 / 必殺技 0.7 倍)
+@export var block_knockback := -1.0
 ## ヒット時に両者が止まるフレーム数
 @export var hitstop := 7
 ## ガード時に両者が止まるフレーム数

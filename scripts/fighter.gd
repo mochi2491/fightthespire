@@ -1063,7 +1063,10 @@ func take_hit(move: MoveData, from_dir: int, damage := -1, punish := false) -> b
 		crouched = _input_down()
 		_set_state(State.BLOCKSTUN)
 		stun_frames = move.blockstun
-		velocity.x = from_dir * move.knockback * BLOCK_PUSH_SCALE[move.strength]
+		var push := move.block_knockback
+		if push < 0.0:
+			push = move.knockback * BLOCK_PUSH_SCALE[move.strength]
+		velocity.x = from_dir * push
 		queue_redraw()
 		return true
 	_jumping = false
