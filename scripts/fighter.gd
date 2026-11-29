@@ -54,27 +54,27 @@ const CANCEL_WINDOW := 14
 const INPUT_BUFFER := 5
 ## 先行入力を受け付けるボタン
 const BUFFERED_BUTTONS := ["light", "medium", "heavy", "special", "system1", "system2"]
-## 当身(システム1。全キャラ共通、ゲージは使わない)。発生 1F(押したフレームから取れる)で PARRY_ACTIVE の間、
+## 当身(Sy。全キャラ共通、ゲージは使わない)。発生 1F(押したフレームから取れる)で PARRY_ACTIVE の間、
 ## 地上の打撃(上段・中段・下段)と飛び道具を取る。空中攻撃と投げは取れない。
 ## 取ったらすぐ動けるようになる(ガード硬直が無い)。打撃を取ったときは PARRY_FREEZE の間暗転し、
 ## その間に押したボタンは先行入力として残る。空振りすると PARRY_RECOVERY の間動けない。
 const PARRY_ACTIVE := 4
 const PARRY_RECOVERY := 30
 const PARRY_FREEZE := 30
-## 超必殺技(必殺技+システム2。同時押しの猶予は投げと同じ)。ニュートラルで super、前で super_forward。
+## 超必殺技(LS+HS。同時押しの猶予は投げと同じ)。ニュートラルで super、前で super_forward。
 ## 出した瞬間に SUPER_FREEZE の間暗転する(発生は暗転のあとから数える)。
 ## ゲージが足りないときは普通の必殺技が出る。
 const SUPER_FREEZE := 30
 ## 投げは弱と中の同時押し。2つをこのフレーム数以内に押すと投げになる(投げ抜けも同じ)。
 ## 片方が先に出始めても、出始めのこのフレーム数以内なら投げに切り替わる。
 const THROW_INPUT_FRAMES := 2
-## 強版の必殺技の技名に付ける文字(例: special_forward_heavy)。システム2で出す
+## 強版の必殺技の技名に付ける文字(例: special_forward_heavy)。HSで出す
 const STRONG_SUFFIX := "_heavy"
-## 立ち中を押したとき、相手との距離(中心どうし)がこれ以内なら近距離版(stand_medium_close)が出る
+## 5Mを押したとき、相手との距離(中心どうし)がこれ以内なら近距離版(stand_medium_close)が出る
 const CLOSE_MEDIUM_RANGE := 100.0
-## 5弱の追撃: ヒットかガードしたあと(必殺技キャンセルと同じ受付時間)に弱を押すと次の段が出る
+## 5Lの追撃: ヒットかガードしたあと(必殺技キャンセルと同じ受付時間)にLを押すと次の段が出る
 const LIGHT_CHAIN := {"stand_light": "stand_light_2", "stand_light_2": "stand_light_3"}
-## 当たるかガードされたあと、下を押したまま弱を押すと同じ技でキャンセルできる技(2弱の連打)
+## 当たるかガードされたあと、下を押したままLを押すと同じ技でキャンセルできる技(2Lの連打)
 const RAPID_CANCEL := ["crouch_light"]
 ## 連打で出せる回数(最初の1発を含む)
 const RAPID_CANCEL_MAX := 3
@@ -169,7 +169,7 @@ var opponent: Fighter
 var projectile_active := false
 ## CPU が操作するときに設定する(null ならキーボード入力)
 var cpu: CpuController = null
-## 今の連打(2弱の連打)で何発目か
+## 今の連打(2Lの連打)で何発目か
 var _rapid_count := 0
 ## 攻撃を出すたびに増える番号(CPU が「同じ攻撃に二度反応しない」ために使う)
 var attack_serial := 0
@@ -181,7 +181,7 @@ var no_ko := false
 var actionable := false
 ## 崩しボタンを押してから何フレームたったか(0 ならこのフレームに押した)。投げ抜けの判定に使う。
 var throw_press_age := 99
-## 弱・中を押してから何フレームたったか(投げの同時押しの判定に使う)
+## L・Mを押してから何フレームたったか(投げの同時押しの判定に使う)
 var _press_age := {"light": 99, "medium": 99, "special": 99, "system2": 99}
 ## ステップの2回入力の判定
 var _prev_dir := 0
@@ -375,7 +375,7 @@ func _update_ground() -> void:
 		if fallback != "":
 			_start_attack(fallback)
 			return
-	# 必殺技ボタンで弱版、システム2で強版
+	# LSで弱版、HSで強版
 	for button: String in ["special", "system2"]:
 		if _buffered(button):
 			var special := _resolve_special(button == "system2")
@@ -451,7 +451,7 @@ func _update_attack() -> void:
 		_consume("throw")
 		_start_attack("throw")
 		return
-	# 必殺技が出始めたところでシステム2も押されたら、超必殺技に切り替える
+	# 必殺技が出始めたところでHSも押されたら、超必殺技に切り替える
 	if _buffered("super") and state_frame <= THROW_INPUT_FRAMES and current_attack.begins_with("special"):
 		var sup0 := _resolve_super(null)
 		if sup0 != "":
@@ -475,13 +475,13 @@ func _update_attack() -> void:
 					_cancel_flash = 10
 					_start_attack(special)
 					return
-		# 5弱の追撃
+		# 5Lの追撃
 		var next: String = LIGHT_CHAIN.get(current_attack, "")
 		if next != "" and _buffered("light") and character.has_move(next):
 			_consume("light")
 			_start_attack(next)
 			return
-		# 2弱の連打
+		# 2Lの連打
 		if current_attack in RAPID_CANCEL and _rapid_count < RAPID_CANCEL_MAX and _buffered("light") and _input_down():
 			_consume("light")
 			var count := _rapid_count
@@ -535,14 +535,14 @@ func _close_in_speed(m: MoveData) -> float:
 	return facing * gap / frames * 60.0
 
 
-## 立ち中: 相手が近ければ近距離版
+## 5M: 相手が近ければ近距離版
 func _stand_medium_name() -> String:
 	if opponent != null and character.has_move("stand_medium_close") 			and absf(opponent.position.x - position.x) <= CLOSE_MEDIUM_RANGE:
 		return "stand_medium_close"
 	return "stand_medium"
 
 
-## 必殺技+システム2(+方向)から出す超必殺技を決める。出せなければ "" を返す。
+## LS+HS(+方向)から出す超必殺技を決める。出せなければ "" を返す。
 ## from は今出している技(キャンセルで出すとき)。キャンセル元が超必殺技の super_cancel_from に合うか調べる。
 func _resolve_super(from: MoveData) -> String:
 	var move_name := "super"
@@ -664,7 +664,7 @@ func _buffer_frames() -> int:
 
 ## 弱と中が THROW_INPUT_FRAMES 以内に押されたら、投げのボタンが押されたことにする。
 ## このときは弱・中の先行入力を消す(弱や中が出ないように)。
-## 超必殺技(必殺技+システム2)も同じ仕組みで、"super" が押されたことにする。
+## 超必殺技(LS+HS)も同じ仕組みで、"super" が押されたことにする。
 func _update_throw_input() -> void:
 	for b: String in _press_age.keys():
 		_press_age[b] = 0 if _just_pressed(b) else mini(_press_age[b] + 1, 99)
@@ -712,7 +712,7 @@ func _update_taps() -> void:
 	_prev_dir = d
 
 
-## 必殺技ボタン+方向から、出す必殺技の名前を決める。出せなければ "" を返す。
+## LS+方向から、出す必殺技の名前を決める。出せなければ "" を返す。
 ## 方向は 下 > 前 > 後ろ の順に優先し、そのキャラに無い技ならボタンだけの必殺技になる。
 ## strong なら強版(技名の後ろに _heavy が付いた技)。キャラに強版が無ければ弱版が出る。
 func _resolve_special(strong := false) -> String:

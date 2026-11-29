@@ -49,15 +49,15 @@ const CLOSE_RANGE := 120.0
 const MID_RANGE := 380.0
 
 # ジャンプの軌道に合わせた判断の値(相手との距離は中心どうし、高さは足元から)
-## 飛び込み: 降りながらこの距離まで近づいたらj強を出す
+## 飛び込み: 降りながらこの距離まで近づいたらjHを出す
 const JUMP_IN_ATTACK_DIST := 140.0
-## 対空必殺技(前+必殺技)を出す、降りてくる相手の高さと距離
+## 対空必殺技(前+LS)を出す、降りてくる相手の高さと距離
 const AA_SPECIAL_HEIGHT := 270.0
 const AA_SPECIAL_DIST := 140.0
-## 強版の対空必殺技(前+システム2)を出す高さと距離。発生が遅いぶん早めに出す
+## 強版の対空必殺技(前+HS)を出す高さと距離。発生が遅いぶん早めに出す
 const AA_STRONG_HEIGHT := 270.0
 const AA_STRONG_DIST := 140.0
-## 通常技の対空(2強)を出す、降りてくる相手の高さと距離
+## 通常技の対空(2H)を出す、降りてくる相手の高さと距離
 const AA_NORMAL_HEIGHT := 250.0
 const AA_NORMAL_DIST := 170.0
 
@@ -96,7 +96,7 @@ var _reacted_jump := false
 var _reacted_projectiles := {}
 ## 自分の攻撃(attack_serial)ごとに、追撃・キャンセルの判断を済ませたか
 var _followup_serial := -1
-## 2弱を2弱でキャンセルした回数(今の連打で)
+## 2Lを2Lでキャンセルした回数(今の連打で)
 var _rapid_count := 0
 ## 技を出したときのレバー(キャンセルで出す必殺技の方向は技が出るまで押し続ける)
 var _hold_dir := 0
@@ -269,7 +269,7 @@ func _while_attacking(opp: Fighter) -> void:
 				else:
 					_press("light")
 		"crouch_light":
-			# 2弱を刻んで確認する(3発まで)。当たっていたら 1〜2 回刻んでから必殺技、ガードされたら半分は1回だけ刻む
+			# 2Lを刻んで確認する(3発まで)。当たっていたら 1〜2 回刻んでから必殺技、ガードされたら半分は1回だけ刻む
 			if confirmed and _rapid_count >= 1 + _rng.randi() % 2:
 				_rapid_count = 0
 				if not _try_cancel_super(false):
@@ -285,7 +285,7 @@ func _while_attacking(opp: Fighter) -> void:
 		"crouch_medium", "stand_medium_close", "stand_heavy":
 			if confirmed:
 				if not _try_cancel_super(false):
-					# 締め: 2中からは突進技(後ろ+必殺技。運んでダウンを取り、起き攻めに行く)。
+					# 締め: 2Mからは突進技(後ろ+LS。運んでダウンを取り、起き攻めに行く)。
 					# それ以外は半分ずつ、突進技か強版の対空必殺技(ダメージが大きい)。
 					# 突進技はガードされると確定反撃なので、当たったのを確認したときだけ出す
 					if me.current_attack == "crouch_medium" or _rng.randf() < 0.5:
@@ -297,7 +297,7 @@ func _while_attacking(opp: Fighter) -> void:
 				_try_cancel_super(true)
 
 
-## 掴まれた: 確率で投げ抜けする(弱+中)
+## 掴まれた: 確率で投げ抜けする(L+M)
 func _while_grabbed() -> void:
 	if _tech_decided:
 		return
@@ -324,7 +324,7 @@ func _while_down(opp: Fighter) -> void:
 	dir = _wakeup_choice * toward
 
 
-## ジャンプ中: 飛び込みなら降りながら近づいたところでj強
+## ジャンプ中: 飛び込みなら降りながら近づいたところでjH
 func _while_jumping(dist: float) -> void:
 	if _plan == "jump_in" and me.velocity.y > 0.0 and dist < JUMP_IN_ATTACK_DIST:
 		_press("heavy")
@@ -476,7 +476,7 @@ func _react_to_jump(seen: Dictionary, opp: Fighter, dist: float) -> bool:
 					_press("system2")
 				_plan = ""
 		elif opp.velocity.y > 0.0 and height < AA_NORMAL_HEIGHT and dist < AA_NORMAL_DIST:
-			# 通常技の対空は 2強
+			# 通常技の対空は 2H
 			down = true
 			_press("heavy")
 			_plan = ""
@@ -516,11 +516,11 @@ func _after_own_block(move_name: String, dist: float) -> bool:
 	return false
 
 
-## 近距離で攻める(有利なとき)。近距離5中・5弱・下段・投げ・様子見
+## 近距離で攻める(有利なとき)。近距離5M・5L・下段・投げ・様子見
 func _pressure(dist: float) -> void:
 	var r := _rng.randf()
 	if r < 0.3:
-		_do_move("medium", 0, false)  # 近ければ近距離5中
+		_do_move("medium", 0, false)  # 近ければ近距離5M
 	elif r < 0.5:
 		_do_move("light", 0, false)
 	elif r < 0.65:
@@ -580,9 +580,9 @@ func _okizeme(seen: Dictionary, opp: Fighter, dist: float) -> void:
 		_plan_timer = 0
 		# 何を重ねるかを先に決める
 		if r < 0.35:
-			_plan_timer = 1  # 2中(下段)
+			_plan_timer = 1  # 2M(下段)
 		elif r < 0.65:
-			_plan_timer = 2  # 近距離5中(中段)
+			_plan_timer = 2  # 近距離5M(中段)
 		elif r < 0.9:
 			_plan_timer = 3  # 投げ
 		else:
@@ -710,7 +710,7 @@ func _do_move(button: String, direction: int, crouch: bool) -> void:
 	_plan_timer = _rng.randi_range(4, 12)
 
 
-## 攻撃中のキャンセル: 必殺技(direction 1 = 前、-1 = 後ろ)。strong なら強版(システム2)
+## 攻撃中のキャンセル: 必殺技(direction 1 = 前、-1 = 後ろ)。strong なら強版(HS)
 func _cancel_special(direction: int, strong := false) -> void:
 	_hold_dir = direction * me.facing
 	_hold_down = false

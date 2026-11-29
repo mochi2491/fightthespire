@@ -95,8 +95,8 @@ func _draw() -> void:
 
 	# 操作説明
 	var hint := Color(1, 1, 1, 0.6)
-	draw_string(font, Vector2(16, 684), "WASD move  U light  I medium  O heavy  U+I throw  J special (weak)  K special (strong)  L parry  J+K super", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, hint)
-	draw_string(font, Vector2(20, 708), "Fwd x2: dash  Back x2: backstep  Light x3: chain   Special + fwd: anti-air / + back: rush   F1: hitboxes   F3: training (Tab: menu)   Esc: quit", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, hint)
+	draw_string(font, Vector2(16, 684), "WASD: move   L: U   M: I   H: O   LS: J   HS: K   Sy: L (parry)   L+M: throw   LS+HS: super", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, hint)
+	draw_string(font, Vector2(20, 708), "Fwd x2: dash  Back x2: backstep  L x3: chain   fwd+LS/HS: anti-air   back+LS: rush   F1: hitboxes   F3: training (Tab: menu)   Esc: quit", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, hint)
 
 
 func _draw_training(font: Font) -> void:
@@ -189,7 +189,7 @@ func _draw_menu(font: Font) -> void:
 		if value != "":
 			var shown := value if main.menu_is_action(i) else "◀ %s ▶" % value
 			draw_string(font, Vector2(rect.position.x + 260, y), shown, HORIZONTAL_ALIGNMENT_LEFT, w - 290, 18, Color(1.0, 0.85, 0.4) if selected else Color(1.0, 0.85, 0.4, 0.7))
-	draw_string(font, Vector2(rect.position.x, rect.end.y - 16), "上下: 選ぶ   左右: 変える   弱 / Enter: 決定   Tab: 閉じる", HORIZONTAL_ALIGNMENT_CENTER, w, 14, Color(1, 1, 1, 0.6))
+	draw_string(font, Vector2(rect.position.x, rect.end.y - 16), "上下: 選ぶ   左右: 変える   L(U) / Enter: 決定   Tab: 閉じる", HORIZONTAL_ALIGNMENT_CENTER, w, 14, Color(1, 1, 1, 0.6))
 
 
 func _draw_bar(rect: Rect2, ratio: float, anchor_right: bool) -> void:

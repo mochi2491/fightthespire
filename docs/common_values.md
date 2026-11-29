@@ -16,7 +16,7 @@
 | 硬直 | 25F(全体 31F) | `CharacterData.THROW_RECOVERY` |
 | 判定の位置(中心。前向き、足元が原点) | (40, -100) | `CharacterData.THROW_HITBOX_OFFSET` |
 | 判定の大きさ | 30 × 70 | `CharacterData.THROW_HITBOX_SIZE` |
-| 同時押しの猶予(弱+中) | 2F | `Fighter.THROW_INPUT_FRAMES` |
+| 同時押しの猶予(L+M) | 2F | `Fighter.THROW_INPUT_FRAMES` |
 | 弱・中の出始めから投げに切り替わる猶予 | 2F | `Fighter.THROW_INPUT_FRAMES` |
 | 投げ抜けの猶予(掴まれたフレームを含む) | 3F | `Fighter.THROW_TECH_FRAMES` |
 | 投げ抜け後に動けない時間 | 16F(五分) | `Fighter.TECH_RECOVERY` |
@@ -31,10 +31,10 @@
 | 先行入力の猶予 | 5F | `Fighter.INPUT_BUFFER` |
 | 前ステップ中に押したボタンの先行入力の猶予 | 8F | `Fighter.DASH_INPUT_BUFFER` |
 | 起き上がり中の先行入力の猶予(ボタンとステップ) | 10F | `Fighter.WAKEUP_INPUT_BUFFER` |
-| 必殺技キャンセル・5弱の追撃・2弱の連打の受付(当たってから) | 14F | `Fighter.CANCEL_WINDOW` |
+| 必殺技キャンセル・5Lの追撃・2Lの連打の受付(当たってから) | 14F | `Fighter.CANCEL_WINDOW` |
 | ステップの2回入力の猶予 | 12F | `Fighter.DASH_TAP_WINDOW` |
-| 2弱の連打で出せる回数(最初の1発を含む) | 3 | `Fighter.RAPID_CANCEL_MAX` |
-| 近距離の5中が出る距離(中心どうし) | 100 以内 | `Fighter.CLOSE_MEDIUM_RANGE` |
+| 2Lの連打で出せる回数(最初の1発を含む) | 3 | `Fighter.RAPID_CANCEL_MAX` |
+| 近距離の5Mが出る距離(中心どうし) | 100 以内 | `Fighter.CLOSE_MEDIUM_RANGE` |
 
 ## ステップ(仮)
 
@@ -65,7 +65,7 @@
 
 | 項目 | 値 | 場所 |
 |---|---|---|
-| 入力 | 必殺技+システム2(同時押しの猶予 2F) | `Fighter.THROW_INPUT_FRAMES` |
+| 入力 | LS+HS(同時押しの猶予 2F) | `Fighter.THROW_INPUT_FRAMES` |
 | 出したときの暗転 | 30F | `Fighter.SUPER_FREEZE` |
 | 使うゲージ | 1本版 1本 / 3本版 3本 | 技ごとの `MoveData.meter_cost` |
 

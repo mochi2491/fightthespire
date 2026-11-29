@@ -33,7 +33,8 @@ const SCREEN_SHAKE_DOWN := 9.0
 const SCREEN_SHAKE_KO := 14.0
 
 ## キー配置(physical_keycode なので日本語キーボードでも位置で決まる)
-## 下の段に 弱・中・強、上の段に 崩し・必殺技 を並べる。
+## ボタンの名前: L = light / M = medium / H = heavy / LS = special / HS = system2 / Sy = system1(コードの中の名前)。
+## 上の段(U I O)に L・M・H、その下の段(J K L)に LS・HS・Sy を並べる。
 const KEYMAP := {
 	"p1_left": [KEY_A],
 	"p1_right": [KEY_D],
@@ -1001,10 +1002,22 @@ func _start_frame_count(attacker: Fighter, defender: Fighter, data: MoveData) ->
 	_fa_defender_free = -1
 
 
+## 画面に出す技の名前(ボタンの名前で書く)
+const MOVE_LABELS := {
+	"stand_light": "5L", "stand_light_2": "5L(2段目)", "stand_light_3": "5L(3段目)",
+	"stand_medium": "5M", "stand_medium_close": "近5M", "stand_heavy": "5H",
+	"crouch_light": "2L", "crouch_medium": "2M", "crouch_heavy": "2H",
+	"air_light": "jL", "air_medium": "jM", "air_heavy": "jH", "throw": "投げ",
+	"special": "LS", "special_forward": "前+LS", "special_down": "下+LS", "special_back": "後ろ+LS",
+	"special_heavy": "HS", "special_forward_heavy": "前+HS", "special_down_heavy": "下+HS", "special_back_heavy": "後ろ+HS",
+	"super": "LS+HS", "super_forward": "前+LS+HS",
+}
+
+
 func _move_name(fighter: Fighter, data: MoveData) -> String:
 	for key: String in fighter.character.moves:
 		if fighter.character.moves[key] == data:
-			return key
+			return MOVE_LABELS.get(key, key)
 	return "?"
 
 

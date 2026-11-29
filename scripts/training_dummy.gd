@@ -12,7 +12,7 @@ enum WakeupDir { STAY, BACK, FORWARD, RANDOM }
 const WAKEUP_DIR_NAMES := ["その場", "後ろ", "前", "ランダム"]
 ## ガード後・起き上がりに出す行動。メニューの並び順と同じ
 enum Reversal { NONE, PARRY, STAND_LIGHT, CROUCH_LIGHT, THROW, SPECIAL_FORWARD, SUPER_FORWARD, JUMP, BACKSTEP, RECORDING }
-const REVERSAL_NAMES := ["なし", "当身", "5弱", "2弱", "投げ", "前+必殺技", "3本版超必殺技", "ジャンプ", "バックステップ", "録画を再生"]
+const REVERSAL_NAMES := ["なし", "当身", "5L", "2L", "投げ", "前+LS", "3本版超必殺技", "ジャンプ", "バックステップ", "録画を再生"]
 
 ## ガードし始める飛び道具との距離
 ## (早くから後ろを押すと後ろに歩いて間合いが変わるので、当たる直前だけ押す)

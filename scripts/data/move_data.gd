@@ -5,11 +5,11 @@ extends Resource
 ##
 ## 技名(キー)の一覧:
 ##   stand_light / stand_medium / stand_heavy / crouch_light / crouch_medium / crouch_heavy
-##   stand_light_2 / stand_light_3(5弱の追撃) / stand_medium_close(近距離の立ち中)
+##   stand_light_2 / stand_light_3(5Lの追撃) / stand_medium_close(近距離の5M)
 ##   air_light / air_medium / air_heavy / throw
-##   special(必殺技) / special_forward(前+必殺技) / special_down(下+必殺技) / special_back(後ろ+必殺技)
-##   強版はそれぞれの後ろに _heavy(システム2で出す。例: special_forward_heavy)。無ければ弱版が出る
-##   super(超必殺技: 必殺技+システム2) / super_forward(前+必殺技+システム2)
+##   special(必殺技) / special_forward(前+LS) / special_down(下+LS) / special_back(後ろ+LS)
+##   強版はそれぞれの後ろに _heavy(HSで出す。例: special_forward_heavy)。無ければ弱版が出る
+##   super(超必殺技: LS+HS) / super_forward(前+LS+HS)
 
 ## punish_reaction の値
 enum PunishReaction { NONE, CRUMPLE, LAUNCH, BLOWBACK }
@@ -67,7 +67,7 @@ enum PunishReaction { NONE, CRUMPLE, LAUNCH, BLOWBACK }
 @export var advance_speed := 0.0
 ## true なら、攻撃判定が出てから前に進む(出始めはその場で溜める)。false なら出始めから進む
 @export var advance_with_hitbox := false
-## 相手に密着するまで前に詰める技(5弱の2・3段目など)。攻撃判定が出るフレームに密着するように、距離に合わせて速さが変わる
+## 相手に密着するまで前に詰める技(5Lの2・3段目など)。攻撃判定が出るフレームに密着するように、距離に合わせて速さが変わる
 @export var close_in := false
 ## 飛び上がる技(対空必殺技など)。攻撃判定が出るフレームに、この速さで上に飛び上がる(0 なら飛ばない)。
 ## 飛び上がる技は硬直(recovery)を使わず、着地してから landing_recovery の間動けない
