@@ -152,6 +152,8 @@ var crouched := false
 var knockdown_pending := false
 ## 起き上がる方向(0 = その場、1 = 右、-1 = 左)
 var _wakeup_dir := 0
+## 次の起き上がりはその場だけ(MoveData.punish_no_roll の技でパニッシュされた)。起き上がり始めたら消える
+var wakeup_locked := false
 ## 起き上がった直後の投げ無敵の残り(0 なら無し)
 var _throw_invuln := 0
 ## 移動起き上がりで相手をすり抜けて、位置を入れ替える
@@ -240,6 +242,7 @@ func reset(start_position: Vector2, start_facing: int) -> void:
 	cancel_window = 0
 	knockdown_pending = false
 	crumple_frames = 0
+	wakeup_locked = false
 	_throw_invuln = 0
 	_buffer.clear()
 	throw_press_age = 99
@@ -332,7 +335,8 @@ func tick(delta: float) -> void:
 		State.DOWN:
 			if state_frame >= DOWN_FRAMES:
 				_set_state(State.WAKEUP)
-				_wakeup_dir = _move_dir()
+				_wakeup_dir = 0 if wakeup_locked else _move_dir()
+				wakeup_locked = false
 				_wakeup_swap = _can_wakeup_swap()
 				velocity.x = _wakeup_roll_speed()
 		State.WAKEUP:
@@ -1190,6 +1194,8 @@ func take_hit(move: MoveData, from_dir: int, damage := -1, punish := false) -> b
 
 ## パニッシュの特別なやられ(MoveData の Punish の設定)。普段のやられを上書きする
 func _apply_punish_reaction(move: MoveData, from_dir: int) -> void:
+	if move.punish_no_roll:
+		wakeup_locked = true
 	if move.punish_knockback >= 0.0:
 		velocity.x = from_dir * move.punish_knockback
 	match move.punish_reaction:

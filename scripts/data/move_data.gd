@@ -123,6 +123,8 @@ enum PunishReaction { NONE, CRUMPLE, LAUNCH, BLOWBACK }
 @export var punish_damage := 0
 ## パニッシュのときに足すヒットストップ(フレーム)
 @export var punish_hitstop := 0
+## true なら、パニッシュしてダウンした相手は、次の起き上がりで移動できない(その場起き上がりだけ)
+@export var punish_no_roll := false
 
 @export_group("Feedback")
 ## 空中の相手に当たったときに表示する文字(例: ANTI-AIR)。空なら表示しない。

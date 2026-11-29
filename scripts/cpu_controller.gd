@@ -540,7 +540,8 @@ func _okizeme(seen: Dictionary, opp: Fighter, dist: float) -> void:
 		_plan = ""
 	if not _oki_decided:
 		_oki_decided = true
-		_oki_chase = _rng.randf() < OKI_CHASE_CHANCE
+		# 移動起き上がりできない相手なら、追いかけを読む必要がない
+		_oki_chase = not opp.wakeup_locked and _rng.randf() < OKI_CHASE_CHANCE
 	if _oki_chase and opp.state == Fighter.State.DOWN:
 		# 後ろに起き上がると読んで、起き上がる直前に前ステップを入れる
 		# (その場なら密着で止まり、最速の技を重ねる)

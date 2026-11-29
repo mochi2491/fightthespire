@@ -600,6 +600,7 @@ strength = 2
 knockdown = true
 hitbox_offset = Vector2(90, -16)
 hitbox_size = Vector2(130, 24)
+punish_no_roll = true
 
 [resource]
 script = ExtResource("2_mux80")

@@ -582,6 +582,8 @@ func _show_punish(defender: Fighter, move: MoveData) -> void:
 			text = "PUNISH  LAUNCH"
 		elif move.punish_reaction == MoveData.PunishReaction.BLOWBACK:
 			text = "PUNISH  BLOWBACK"
+		elif defender.wakeup_locked:
+			text = "PUNISH  NO ROLL"
 	_show_feedback(text, defender, Color(1.0, 0.5, 0.2))
 
 
