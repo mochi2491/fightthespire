@@ -40,6 +40,8 @@ const WAKEUP_FRAMES := 16
 ## 移動起き上がり: 起き上がり始めるときに前か後ろを入れていると、その方向に動きながら起き上がる。
 ## 時間と無敵はその場起き上がりと同じ。出だしが一番速く、だんだん減速する
 const WAKEUP_ROLL_SPEED := 750.0
+## 前に起き上がるとき、相手との距離(中心どうし)がこれ以内なら、相手をすり抜けて位置が入れ替わる
+const WAKEUP_SWAP_RANGE := 120.0
 ## ダウン攻撃で浮く高さ(初速)
 const KNOCKDOWN_LAUNCH := -450.0
 ## 必殺技キャンセル: 攻撃が当たってから(ガードされてから)キャンセルできるフレーム数
@@ -146,6 +148,8 @@ var crouched := false
 var knockdown_pending := false
 ## 起き上がる方向(0 = その場、1 = 右、-1 = 左)
 var _wakeup_dir := 0
+## 移動起き上がりで相手をすり抜けて、位置を入れ替える
+var _wakeup_swap := false
 ## 膝崩れ(パニッシュの特別なやられ)の長さ。0 なら膝崩れではない。のけぞりが終わるとダウンする
 var crumple_frames := 0
 var stun_frames := 0
@@ -321,6 +325,7 @@ func tick(delta: float) -> void:
 			if state_frame >= DOWN_FRAMES:
 				_set_state(State.WAKEUP)
 				_wakeup_dir = _move_dir()
+				_wakeup_swap = _can_wakeup_swap()
 				velocity.x = _wakeup_roll_speed()
 		State.WAKEUP:
 			velocity.x = _wakeup_roll_speed()
@@ -596,10 +601,39 @@ func _start_step(forward: bool) -> void:
 		_set_state(State.BACKSTEP)
 
 
-## 移動起き上がりの速さ。相手に触れたらそこで止まる(押したり、すり抜けたりしない)
+## 前に起き上がるとき、近くの相手と位置を入れ替えられるか(相手の後ろがステージの端で入れないなら入れ替わらない)
+func _can_wakeup_swap() -> bool:
+	if _wakeup_dir == 0 or opponent == null:
+		return false
+	var dx := (opponent.position.x - position.x) * _wakeup_dir
+	if dx <= 0.0 or dx > WAKEUP_SWAP_RANGE:
+		return false
+	var target := _wakeup_swap_target()
+	return target >= stage_left and target <= stage_right
+
+
+## 入れ替わった先の位置(相手のすぐ後ろ)
+func _wakeup_swap_target() -> float:
+	return opponent.position.x + _wakeup_dir * (PUSH_WIDTH + 4.0)
+
+
+## すり抜けている間は、押し合いをしない
+func is_passing_through() -> bool:
+	return state == State.WAKEUP and _wakeup_swap
+
+
+## 移動起き上がりの速さ。出だしが一番速く、だんだん減速する。
+## 入れ替わるときは相手の後ろまで動く。入れ替わらないときは、相手に触れたらそこで止まる
 func _wakeup_roll_speed() -> float:
 	if _wakeup_dir == 0:
 		return 0.0
+	if _wakeup_swap:
+		# 残りの距離を、残りのフレームで減速しながら詰める(相手が動いても後ろに着く)
+		var left := WAKEUP_FRAMES - state_frame
+		if left <= 0:
+			return 0.0
+		var remain := (_wakeup_swap_target() - position.x) * _wakeup_dir
+		return _wakeup_dir * maxf(remain, 0.0) * 2.0 / (left + 1) * 60.0
 	var speed := WAKEUP_ROLL_SPEED * maxf(1.0 - float(state_frame) / WAKEUP_FRAMES, 0.0)
 	if opponent != null and absf(opponent.position.y - position.y) < 140.0:
 		var dx := (opponent.position.x - position.x) * _wakeup_dir

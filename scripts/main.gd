@@ -795,6 +795,9 @@ func _update_screen_shake() -> void:
 func _resolve_push() -> void:
 	if p1.state == Fighter.State.KO or p2.state == Fighter.State.KO:
 		return
+	# 起き上がりですり抜けている間は押さない
+	if p1.is_passing_through() or p2.is_passing_through():
+		return
 	var dx := p2.position.x - p1.position.x
 	var dy := absf(p2.position.y - p1.position.y)
 	var min_dist := Fighter.PUSH_WIDTH

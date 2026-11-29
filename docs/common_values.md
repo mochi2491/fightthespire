@@ -108,6 +108,7 @@
 | 倒れている時間(無敵) | 40F | `Fighter.DOWN_FRAMES` |
 | 起き上がりにかかる時間(無敵) | 16F | `Fighter.WAKEUP_FRAMES` |
 | 移動起き上がりの速さ(仮) | 出だし 750 → 0(約 106 動く) | `Fighter.WAKEUP_ROLL_SPEED` |
+| 前に起き上がって位置が入れ替わる距離(中心どうし。仮) | 120 以内 | `Fighter.WAKEUP_SWAP_RANGE` |
 | ダウン攻撃で浮く初速(上向き) | 450 | `Fighter.KNOCKDOWN_LAUNCH` |
 | 空中で食らったときに浮く初速(上向き) | 400 | `Fighter.take_hit()` |
 | KO で飛ぶ初速 | 横 450 / 上 650 | `Fighter.take_hit()` |
