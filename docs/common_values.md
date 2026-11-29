@@ -30,6 +30,7 @@
 |---|---|---|
 | 先行入力の猶予 | 5F | `Fighter.INPUT_BUFFER` |
 | 前ステップ中に押したボタンの先行入力の猶予 | 8F | `Fighter.DASH_INPUT_BUFFER` |
+| 起き上がり中の先行入力の猶予(ボタンとステップ) | 10F | `Fighter.WAKEUP_INPUT_BUFFER` |
 | 必殺技キャンセル・5弱の追撃・2弱の連打の受付(当たってから) | 14F | `Fighter.CANCEL_WINDOW` |
 | ステップの2回入力の猶予 | 12F | `Fighter.DASH_TAP_WINDOW` |
 | 2弱の連打で出せる回数(最初の1発を含む) | 3 | `Fighter.RAPID_CANCEL_MAX` |

@@ -98,6 +98,8 @@ const BACKSTEP_MOVE_FRAMES := 11
 const BACKSTEP_SPEED := 1200.0
 ## 前ステップ中に押したボタンの先行入力の猶予。前ステップが終わる 8F 前までに押せば、終わった瞬間に出る
 const DASH_INPUT_BUFFER := 8
+## 起き上がり中の先行入力の猶予(ボタンとステップ)。起き上がりが終わる 10F 前までに押せば、動けた瞬間に出る
+const WAKEUP_INPUT_BUFFER := 10
 ## 投げ抜け: 崩しが当たったフレームを含めて THROW_TECH_FRAMES の間に崩しボタンを押すと抜けられる。
 ## 当たる前に押した分(先行入力)は数えない。
 const THROW_TECH_FRAMES := 3
@@ -642,8 +644,10 @@ func _wakeup_roll_speed() -> float:
 	return _wakeup_dir * speed
 
 
-## 今押したボタンの先行入力の猶予(前ステップ中だけ長い)
+## 今押したボタンの先行入力の猶予(前ステップ中と起き上がり中は長い)
 func _buffer_frames() -> int:
+	if state == State.WAKEUP:
+		return WAKEUP_INPUT_BUFFER
 	return DASH_INPUT_BUFFER if state == State.DASH else INPUT_BUFFER
 
 
@@ -689,7 +693,7 @@ func _update_taps() -> void:
 	if d != 0 and d != _prev_dir:
 		if d == _tap_dir and _tap_timer > 0:
 			_step_request = d
-			_step_timer = INPUT_BUFFER + 1
+			_step_timer = (WAKEUP_INPUT_BUFFER if state == State.WAKEUP else INPUT_BUFFER) + 1
 			_tap_timer = 0
 		else:
 			_tap_dir = d
