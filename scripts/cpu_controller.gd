@@ -526,7 +526,8 @@ func _okizeme(opp: Fighter, dist: float) -> void:
 		2:
 			startup = me.character.get_move("stand_medium_close").startup if me.character.has_move("stand_medium_close") else 7
 		3:
-			startup = CharacterData.THROW_STARTUP
+			# 起き上がった直後の投げ無敵が切れたフレームに当てる
+			startup = CharacterData.THROW_STARTUP - Fighter.WAKEUP_THROW_INVULN
 		4:
 			_plan = "oki_done"
 			_start_guard(_rng.randf() < 0.5, 20)

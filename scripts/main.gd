@@ -157,7 +157,7 @@ var _throw_attacker: Fighter = null
 var _throw_defender: Fighter = null
 var _throw_data: MoveData = null
 var _throw_frames := 0
-## 掴んだとき、相手が当身中(受付中か空振りの硬直)だった。抜けられなければ PUNISH になる
+## 掴んだとき、相手が技の硬直中か当身中(受付中も)だった。抜けられなければ PUNISH になる
 var _throw_punish := false
 ## 暗転(当身で打撃を取ったとき・超必殺技を出したとき)の残りフレーム。暗転中は弾とタイマーが止まる
 var screen_freeze := 0
@@ -429,7 +429,7 @@ func _start_throw(attacker: Fighter, defender: Fighter, data: MoveData) -> void:
 	if defender.throw_press_age == 0:
 		_tech(attacker, defender, data)
 		return
-	_throw_punish = defender.state == Fighter.State.PARRY
+	_throw_punish = defender.is_in_recovery() or defender.state == Fighter.State.PARRY
 	defender.grabbed()
 	attacker.apply_stop(Fighter.THROW_TECH_FRAMES - 1)
 	_throw_attacker = attacker

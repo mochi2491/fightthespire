@@ -37,6 +37,8 @@ const PUSH_WIDTH := 60.0
 ## 起き上がりが終わったフレームから、当たるようになると同時に動ける。
 const DOWN_FRAMES := 40
 const WAKEUP_FRAMES := 16
+## 起き上がって動けるようになったフレームから、投げが当たらないフレーム数
+const WAKEUP_THROW_INVULN := 2
 ## 移動起き上がり: 起き上がり始めるときに前か後ろを入れていると、その方向に動きながら起き上がる。
 ## 時間と無敵はその場起き上がりと同じ。出だしが一番速く、だんだん減速する
 const WAKEUP_ROLL_SPEED := 750.0
@@ -150,6 +152,8 @@ var crouched := false
 var knockdown_pending := false
 ## 起き上がる方向(0 = その場、1 = 右、-1 = 左)
 var _wakeup_dir := 0
+## 起き上がった直後の投げ無敵の残り(0 なら無し)
+var _throw_invuln := 0
 ## 移動起き上がりで相手をすり抜けて、位置を入れ替える
 var _wakeup_swap := false
 ## 膝崩れ(パニッシュの特別なやられ)の長さ。0 なら膝崩れではない。のけぞりが終わるとダウンする
@@ -236,6 +240,7 @@ func reset(start_position: Vector2, start_facing: int) -> void:
 	cancel_window = 0
 	knockdown_pending = false
 	crumple_frames = 0
+	_throw_invuln = 0
 	_buffer.clear()
 	throw_press_age = 99
 	_press_age = {"light": 99, "medium": 99, "special": 99, "system2": 99}
@@ -270,6 +275,7 @@ func tick(delta: float) -> void:
 		queue_redraw()
 		return
 	state_frame += 1
+	_throw_invuln = maxi(_throw_invuln - 1, 0)
 	_regen_guard()
 	_update_taps()
 	match state:
@@ -334,6 +340,7 @@ func tick(delta: float) -> void:
 			if state_frame >= WAKEUP_FRAMES:
 				# 起き上がりが終わったフレームから動ける(無敵が切れるのと同時)。
 				# 動けないのに当たるフレームがあると、そこに崩しを重ねられて確定してしまう。
+				_throw_invuln = WAKEUP_THROW_INVULN
 				_to_neutral()
 				actionable = true
 				_update_ground()
@@ -1046,6 +1053,8 @@ func can_be_hit_by(move: MoveData, from_air := false) -> bool:
 	if state == State.KO or state == State.DOWN or state == State.WAKEUP:
 		return false
 	if from_air and is_air_invulnerable():
+		return false
+	if _throw_invuln > 0 and move.guard == "unblockable":
 		return false
 	if move.ground_only:
 		if not is_on_ground() or state in [State.PREJUMP, State.HITSTUN, State.BLOCKSTUN, State.GRABBED, State.TECH]:
