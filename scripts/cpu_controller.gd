@@ -29,6 +29,18 @@ const TECH_CHANCE := 0.4
 const SUPER_CHANCE := 0.7
 ## 立ち回りの牽制を、届く距離なら足払い(下+Sy)にする確率
 const SWEEP_POKE_CHANCE := 0.3
+## 置き牽制: 技が届かない距離から、相手が歩いてくるのを読んで先に技を置く確率(判断するたびに)。
+## 届かなければ空振りになり、相手は差し返せる
+const SPACING_POKE_CHANCE := 0.2
+## 置き牽制に使う技は、今の距離に「あと少しで届く」もの(届く距離 + この値までの距離で使う)
+const SPACING_POKE_MARGIN := 70.0
+## 置き牽制に使う技: [技名, ボタン, しゃがむか]
+const SPACING_POKE_OPTIONS := [
+	["stand_medium", "medium", false],
+	["crouch_medium", "medium", true],
+	["stand_heavy", "heavy", false],
+	["crouch_sweep", "system1", true],
+]
 ## 起き攻めで、相手が後ろに起き上がると読んで前ステップで追いかける確率
 const OKI_CHASE_CHANCE := 0.4
 ## 追いかける前ステップを始めるタイミング(相手が起き上がり始める何フレーム前か。入力の3フレームを含む)
@@ -640,6 +652,8 @@ func _neutral(opp: Fighter, dist: float) -> void:
 		var poke_reach := _reach(me.character.get_move("stand_medium"))
 		if dist < poke_reach and r < 0.25:
 			_poke(dist, _rng.randf() < 0.5)
+		elif r < SPACING_POKE_CHANCE and _spacing_poke(dist):
+			pass
 		elif r < 0.4:
 			_step(true)
 		elif r < 0.5:
@@ -681,6 +695,24 @@ func _poke(dist: float, crouch: bool) -> void:
 		_do_move("system1", 0, true)
 	else:
 		_do_move("medium", 0, crouch)
+
+
+## 置き牽制: 今の距離では届かないが、相手が少し歩いてくれば届く技を出す(届かなければ空振り)。
+## 出せる技が無ければ false
+func _spacing_poke(dist: float) -> bool:
+	var options: Array = []
+	for option: Array in SPACING_POKE_OPTIONS:
+		var m := me.character.get_move(option[0])
+		if m == null:
+			continue
+		var reach := _reach(m)
+		if reach < dist and dist < reach + SPACING_POKE_MARGIN:
+			options.append(option)
+	if options.is_empty():
+		return false
+	var pick: Array = options[_rng.randi_range(0, options.size() - 1)]
+	_do_move(pick[1], 0, pick[2])
+	return true
 
 
 func _run_plan() -> void:
